@@ -4,62 +4,62 @@ import { ModeBadge, type SessionMode, type SessionStatus } from '../../component
 import { formatDateWib, formatTimeWib } from '../../lib/time'
 import { copy } from '../../lib/copy'
 import { Card } from '../../components/ui/Card'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { formatGroupLabel } from '../../lib/labels'
 
 export function AdminHomePage() {
   const { data: stats, isLoading } = useAdminStats()
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-neutral-900">{copy.nav.admin.ringkasan}</h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Pantau status perkuliahan, konfirmasi dosen, pembatalan, dan tagihan semester ini.
-        </p>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title={copy.nav.admin.ringkasan}
+        description={`Pantau status perkuliahan, konfirmasi dosen, pembatalan, dan tagihan semester ini. ${formatDateWib(new Date())}.`}
+      />
 
       {/* 5 Kartu Ringkasan Sesuai PRD & AGENTS.md */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="p-5">
-          <div className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+        <Card className="p-4 sm:p-5">
+          <div className="text-[11px] sm:text-xs font-semibold leading-tight text-neutral-500 uppercase tracking-wider">
             {copy.admin.stats.hariIni}
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-neutral-900">
+          <div className="text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums text-neutral-900">
             {isLoading ? '...' : stats?.hariIni}
           </div>
         </Card>
 
-        <Card className="p-5">
-          <div className="text-xs font-semibold text-amber-600 uppercase tracking-wider">
+        <Card className="p-4 sm:p-5">
+          <div className="text-[11px] sm:text-xs font-semibold leading-tight text-amber-600 uppercase tracking-wider">
             {copy.admin.stats.menunggu}
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-amber-600">
+          <div className="text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums text-amber-600">
             {isLoading ? '...' : stats?.menunggu}
           </div>
         </Card>
 
-        <Card className="p-5">
-          <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
+        <Card className="p-4 sm:p-5">
+          <div className="text-[11px] sm:text-xs font-semibold leading-tight text-emerald-600 uppercase tracking-wider">
             {copy.admin.stats.defaultOffline}
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-emerald-600">
+          <div className="text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums text-emerald-600">
             {isLoading ? '...' : stats?.defaultOffline}
           </div>
         </Card>
 
-        <Card className="p-5">
-          <div className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+        <Card className="p-4 sm:p-5">
+          <div className="text-[11px] sm:text-xs font-semibold leading-tight text-neutral-600 uppercase tracking-wider">
             {copy.admin.stats.dibatalkan}
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-neutral-600">
+          <div className="text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums text-neutral-600">
             {isLoading ? '...' : stats?.dibatalkan}
           </div>
         </Card>
 
-        <Card className="p-5">
-          <div className="text-xs font-semibold text-rose-600 uppercase tracking-wider">
+        <Card className="col-span-2 p-4 sm:col-span-1 sm:p-5">
+          <div className="text-[11px] sm:text-xs font-semibold leading-tight text-rose-600 uppercase tracking-wider">
             {copy.admin.stats.kurangPertemuan}
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-rose-600">
+          <div className="text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums text-rose-600">
             {isLoading ? '...' : stats?.kekuranganPertemuan}
           </div>
         </Card>
@@ -67,10 +67,10 @@ export function AdminHomePage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-neutral-900">Sesi yang Perlu Perhatian</h2>
+          <h2 className="text-base font-semibold text-neutral-900 sm:text-lg">Sesi yang Perlu Perhatian</h2>
           <Link
             to="/admin/sesi"
-            className="text-xs font-bold text-blue-600 hover:text-blue-800 underline"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-neutral-900 underline underline-offset-4 hover:text-neutral-600"
           >
             Lihat Semua Sesi →
           </Link>
@@ -78,7 +78,7 @@ export function AdminHomePage() {
 
         <div className="rounded-xl border border-neutral-200 bg-white shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+            <table className="w-full text-left border-collapse text-sm rtable">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-bold text-neutral-600 uppercase tracking-wider">
                   <th className="p-3.5">Tanggal & Jam (WIB)</th>
@@ -103,14 +103,12 @@ export function AdminHomePage() {
                 ) : (
                   stats.perluPerhatian.map((s) => {
                     const cls = s.classes
-                    const groupTahun = cls?.student_groups?.cohorts?.tahun ?? ''
-                    const groupNama = cls?.student_groups?.nama ?? ''
-                    const groupLabel = `${groupTahun} ${groupNama}`.trim() || '-'
-                    const nTotal = cls?.jumlah_pertemuan ?? 16
+                    const groupLabel = formatGroupLabel(cls?.student_groups)
+                    const nTotal = cls?.jumlah_pertemuan ?? s.pertemuan_ke
 
                     return (
                       <tr key={s.id} className="hover:bg-neutral-50/60 transition-colors">
-                        <td className="p-3.5">
+                        <td data-label="Tanggal & Jam (WIB)" className="p-3.5">
                           <div className="font-semibold text-neutral-900">
                             {formatDateWib(s.tanggal)}
                           </div>
@@ -118,7 +116,7 @@ export function AdminHomePage() {
                             {formatTimeWib(s.mulai_at)} – {formatTimeWib(s.selesai_at)} WIB
                           </div>
                         </td>
-                        <td className="p-3.5">
+                        <td data-label="Mata Kuliah & Kelas" className="p-3.5">
                           <div className="font-bold text-neutral-900">
                             {cls?.courses?.kode} - {cls?.courses?.nama}
                           </div>
@@ -126,10 +124,10 @@ export function AdminHomePage() {
                             Kelas {groupLabel} · Pertemuan {s.pertemuan_ke} dari {nTotal}
                           </div>
                         </td>
-                        <td className="p-3.5 font-medium text-neutral-800">
+                        <td data-label="Dosen" className="p-3.5 font-medium text-neutral-800">
                           {cls?.profiles?.nama ?? '-'}
                         </td>
-                        <td className="p-3.5">
+                        <td data-label="Status" className="p-3.5">
                           <ModeBadge
                             mode={s.mode as SessionMode}
                             status={s.status as SessionStatus}

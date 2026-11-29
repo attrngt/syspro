@@ -11,7 +11,7 @@ test.describe('SysPro E2E Smoke Test (PRD 15.4)', () => {
 
     // Harus diarahkan ke beranda dosen
     await expect(page).toHaveURL(/\/dosen/)
-    await expect(page.locator('header')).toContainText('dosen')
+    await expect(page.locator('header')).toContainText(/dosen/i)
 
     // Cek navigasi ke jadwal dosen
     await page.click('a[href="/dosen/jadwal"]')
@@ -28,7 +28,7 @@ test.describe('SysPro E2E Smoke Test (PRD 15.4)', () => {
 
     // Harus diarahkan ke beranda mahasiswa
     await expect(page).toHaveURL(/\/mahasiswa/)
-    await expect(page.locator('header')).toContainText('mahasiswa')
+    await expect(page.locator('header')).toContainText(/mahasiswa/i)
 
     // Cek navigasi ke jadwal mahasiswa
     await page.click('a[href="/mahasiswa/jadwal"]')

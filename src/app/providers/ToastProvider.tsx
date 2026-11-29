@@ -24,12 +24,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast, success, error, info }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 pointer-events-none px-4 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 sm:px-0">
         {toasts.map((t) => (
           <div
             key={t.id}
             role="alert"
-            className={`pointer-events-auto rounded-xl p-4 shadow-xl border text-sm flex items-start gap-3 transition-all duration-300 animate-in slide-in-from-bottom-2 ${
+            className={`pointer-events-auto w-full max-w-sm rounded-xl p-4 shadow-xl border text-sm flex items-start gap-3 transition-all duration-300 animate-in slide-in-from-bottom-2 ${
               t.type === 'success'
                 ? 'bg-emerald-900 text-white border-emerald-800'
                 : t.type === 'error'
@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             </div>
             <button
               onClick={() => removeToast(t.id)}
-              className="text-neutral-400 hover:text-white shrink-0 p-1"
+              className="text-neutral-400 hover:text-white shrink-0 -m-2 p-2"
               aria-label="Tutup notifikasi"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

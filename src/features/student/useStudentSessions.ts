@@ -40,6 +40,17 @@ export interface StudentSessionItem {
 
 const CACHE_KEY_DATA = 'syspro_student_schedule_cache'
 const CACHE_KEY_TIME = 'syspro_student_schedule_updated_at'
+const CACHE_KEY_AT = 'syspro_student_schedule_updated_ms'
+const CACHE_KEY_OWNER = 'syspro_student_schedule_owner'
+
+/** Hapus cache jadwal offline (dipanggil saat keluar akun). */
+export function clearStudentScheduleCache() {
+  try {
+    for (const k of [CACHE_KEY_DATA, CACHE_KEY_TIME, CACHE_KEY_AT, CACHE_KEY_OWNER]) localStorage.removeItem(k)
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
 
 export function useOnlineStatus() {
   const [isOnline, setIsOnline] = useState<boolean>(
@@ -88,6 +99,8 @@ export function useStudentSchedule() {
       try {
         localStorage.setItem(CACHE_KEY_DATA, JSON.stringify(data))
         localStorage.setItem(CACHE_KEY_TIME, nowStr)
+        localStorage.setItem(CACHE_KEY_AT, String(Date.now()))
+        localStorage.setItem(CACHE_KEY_OWNER, profile!.id)
       } catch {
         // Abaikan jika storage penuh
       }
@@ -97,10 +110,20 @@ export function useStudentSchedule() {
     enabled: !!profile?.id,
     initialData: () => {
       try {
+        // Cache hanya dipakai untuk pemilik yang sama agar data tidak bocor antar akun.
+        if (localStorage.getItem(CACHE_KEY_OWNER) !== profile?.id) return undefined
         const raw = localStorage.getItem(CACHE_KEY_DATA)
         return raw ? ((JSON.parse(raw) as unknown) as StudentSessionItem[]) : undefined
       } catch {
         return undefined
+      }
+    },
+    // Tandai waktu cache agar data lama tetap di-refetch saat online.
+    initialDataUpdatedAt: () => {
+      try {
+        return Number(localStorage.getItem(CACHE_KEY_AT)) || 0
+      } catch {
+        return 0
       }
     },
   })

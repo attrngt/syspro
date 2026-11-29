@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { useSession, getHomeRouteByRole } from "../auth/useSession";
+import { useNavigate } from "react-router-dom";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Alert } from "../../components/ui/Alert";
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+import { useSession } from "../auth/useSession";
 import { useSubscribePush } from "../notifications/usePushSubscription";
 import { useChangePassword } from "./useProfileActions";
 import { InstallGuide } from "./InstallGuide";
@@ -13,6 +17,14 @@ export function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [pushMsg, setPushMsg] = useState<string | null>(null);
   const [pwdMsg, setPwdMsg] = useState<string | null>(null);
+  const [pwdOk, setPwdOk] = useState(false);
+  const navigate = useNavigate();
+
+  async function handleSignOut() {
+    const isAdmin = profile?.role === "admin";
+    await signOut();
+    navigate(isAdmin ? "/admin/login" : "/login");
+  }
 
   function handleEnablePush() {
     setPushMsg(null);
@@ -25,12 +37,14 @@ export function ProfilePage() {
   function handlePasswordSubmit(e: FormEvent) {
     e.preventDefault();
     setPwdMsg(null);
+    setPwdOk(false);
     if (newPassword.length < 8) {
       setPwdMsg("Password baru minimal 8 karakter.");
       return;
     }
     changePasswordMutation.mutate(newPassword, {
       onSuccess: () => {
+        setPwdOk(true);
         setPwdMsg("Password berhasil diperbarui.");
         setNewPassword("");
       },
@@ -38,86 +52,81 @@ export function ProfilePage() {
     });
   }
 
-  const homeUrl = profile ? getHomeRouteByRole(profile.role) : "/";
+  const roleLabel = profile?.role === 'admin' ? 'Admin' : profile?.role === 'dosen' ? 'Dosen' : 'Mahasiswa'
+  const initial = (profile?.nama ?? '?').trim().charAt(0).toUpperCase()
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-neutral-900 pb-3">
-        <div>
-          <h1 className="text-lg font-bold">Profil & Pengaturan</h1>
-          <p className="text-xs text-neutral-600">
-            {profile?.nama} ({profile?.role})
-          </p>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <PageHeader title="Profil & Pengaturan" />
+
+      <section className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-neutral-900 text-lg font-bold text-white">
+          {initial}
+        </span>
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-neutral-900">{profile?.nama}</div>
+          <div className="text-sm text-neutral-500">{roleLabel}</div>
         </div>
-        <Link to={homeUrl} className="text-xs font-medium underline py-2">
-          ← Ke Beranda
-        </Link>
-      </div>
+      </section>
 
       {/* Aktifkan Notifikasi Eksplisit (PRD 4.5 & 11.10) */}
-      <div className="border border-neutral-900 p-4 space-y-3">
-        <h2 className="font-bold text-sm">Notifikasi Perangkat (Web Push)</h2>
-        <p className="text-xs text-neutral-600">
-          Terima pemberitahuan pengingat dan perubahan mode kuliah langsung di
-          perangkat ini.
-        </p>
+      <section className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Notifikasi Perangkat (Web Push)</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">
+            Terima pemberitahuan pengingat dan perubahan mode kuliah langsung di perangkat ini.
+          </p>
+        </div>
         {pushMsg && (
-          <p className="text-xs font-medium text-neutral-900">{pushMsg}</p>
+          <Alert variant={subscribePushMutation.isError ? 'error' : 'success'}>{pushMsg}</Alert>
         )}
-        <button
+        <Button
           type="button"
           onClick={handleEnablePush}
-          disabled={subscribePushMutation.isPending}
-          className="w-full min-h-11 bg-neutral-900 text-white text-xs font-bold disabled:opacity-50"
+          loading={subscribePushMutation.isPending}
+          className="w-full sm:w-auto"
         >
-          {subscribePushMutation.isPending
-            ? "Memproses..."
-            : "Aktifkan notifikasi"}
-        </button>
-      </div>
+          Aktifkan notifikasi
+        </Button>
+      </section>
 
       {/* Panduan Instal PWA (PRD 4.5) */}
       <InstallGuide />
 
       {/* Ganti Password (PRD 4.5) */}
-      <form
-        onSubmit={handlePasswordSubmit}
-        className="border border-neutral-900 p-4 space-y-3"
-      >
-        <h2 className="font-bold text-sm">Ganti Password</h2>
-        <div>
-          <label htmlFor="new-password" className="block text-xs font-medium">
-            Password Baru (minimal 8 karakter)
-          </label>
-          <input
-            id="new-password"
-            type="password"
-            minLength={8}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="mt-1 w-full min-h-11 px-3 border border-neutral-900 text-sm"
-            required
-          />
-        </div>
+      <form onSubmit={handlePasswordSubmit} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-5">
+        <h2 className="text-sm font-semibold text-neutral-900">Ganti Password</h2>
+        <Input
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          label="Password Baru (minimal 8 karakter)"
+          minLength={8}
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          required
+        />
         {pwdMsg && (
-          <p className="text-xs font-medium text-neutral-900">{pwdMsg}</p>
+          <Alert variant={pwdOk ? 'success' : 'error'}>{pwdMsg}</Alert>
         )}
-        <button
+        <Button
           type="submit"
-          disabled={changePasswordMutation.isPending}
-          className="w-full min-h-11 border border-neutral-900 bg-white text-neutral-900 text-xs font-bold hover:bg-neutral-100 disabled:opacity-50"
+          variant="outline"
+          loading={changePasswordMutation.isPending}
+          className="w-full sm:w-auto"
         >
           Simpan Password Baru
-        </button>
+        </Button>
       </form>
 
-      <button
+      <Button
         type="button"
-        onClick={() => void signOut()}
-        className="w-full min-h-11 border border-red-700 text-red-700 text-xs font-bold hover:bg-red-50"
+        variant="outline"
+        onClick={() => void handleSignOut()}
+        className="w-full border-rose-300 text-rose-700 hover:bg-rose-50"
       >
         Keluar dari Akun
-      </button>
+      </Button>
     </div>
   );
 }

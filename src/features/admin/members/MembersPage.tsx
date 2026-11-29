@@ -15,6 +15,15 @@ import { Badge } from '../../../components/ui/Badge'
 import { Card } from '../../../components/ui/Card'
 import { Modal } from '../../../components/ui/Modal'
 import { Select } from '../../../components/ui/Select'
+import { Textarea } from '../../../components/ui/Textarea'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Alert } from '../../../components/ui/Alert'
+import { Pagination } from '../../../components/ui/Pagination'
+import { paginate } from '../../../lib/paginate'
+import { mapErrorMessage } from '../../../lib/errors'
+import { useToast } from '../../../app/providers/useToast'
+
+const PAGE_SIZE = 25
 
 export function MembersPage() {
   const { data: members, isLoading } = useMembers()
@@ -34,6 +43,8 @@ export function MembersPage() {
   const [filterCohortId, setFilterCohortId] = useState<string>('')
   const [filterGroupId, setFilterGroupId] = useState<string>('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const toast = useToast()
 
   // Modal Pindah Kelompok
   const [movingMember, setMovingMember] = useState<{
@@ -76,7 +87,7 @@ export function MembersPage() {
         setStatusMsg({ text: msg, isError: res.gagal.length > 0 && res.berhasil === 0 })
         setCsvText('')
       },
-      onError: (err) => setStatusMsg({ text: err.message, isError: true }),
+      onError: (err) => setStatusMsg({ text: mapErrorMessage(err), isError: true }),
     })
   }
 
@@ -101,11 +112,12 @@ export function MembersPage() {
       },
       {
         onSuccess: () => {
+          toast.success(`Kelompok ${movingMember.member.nama} berhasil dipindahkan.`)
           setMovingMember(null)
           setNewGroupId('')
           setPindahAlasan('')
         },
-        onError: (err) => setPindahError(err.message),
+        onError: (err) => setPindahError(mapErrorMessage(err)),
       }
     )
   }
@@ -126,10 +138,11 @@ export function MembersPage() {
       },
       {
         onSuccess: () => {
+          toast.success(`Akses ${resettingMember.nama} berhasil direset.`)
           setResettingMember(null)
           setResetAlasan('')
         },
-        onError: (err) => setResetError(err.message),
+        onError: (err) => setResetError(mapErrorMessage(err)),
       }
     )
   }
@@ -174,24 +187,34 @@ export function MembersPage() {
     })
   }, [members, filterRole, filterCohortId, filterGroupId, searchQuery])
 
+  const paged = paginate(filteredMembers, page, PAGE_SIZE)
+
+  function handleToggleActive(m: MemberItem) {
+    toggleActiveMutation.mutate(
+      { id: m.id, aktif: !m.aktif },
+      {
+        onSuccess: () => toast.success(`${m.nama} ${m.aktif ? 'dinonaktifkan' : 'diaktifkan'}.`),
+        onError: (err) => toast.error(mapErrorMessage(err)),
+      }
+    )
+  }
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">{copy.admin.members.title}</h1>
-        <p className="text-sm text-neutral-600 mt-1">{copy.admin.members.subtitle}</p>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader title={copy.admin.members.title} description={copy.admin.members.subtitle} />
 
       {/* CSV Import */}
-      <Card className="max-w-3xl space-y-4">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
+      <Card className="space-y-4 p-4 sm:p-5">
         <div>
           <h2 className="font-bold text-base text-neutral-900">{copy.admin.members.importCsv}</h2>
           <p className="text-xs text-neutral-600 mt-0.5">
-            Format 6 kolom: <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">kode,nama,peran,nim_nidn,angkatan,kelas</code>
+            Format 6 kolom: <code className="break-all font-mono bg-neutral-100 px-1 py-0.5 rounded">kode,nama,peran,nim_nidn,angkatan,kelas</code>
           </p>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Contoh Mahasiswa: <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">9000000013,Rina Wati,mahasiswa,2401011,2025,A</code>
+            Contoh Mahasiswa: <code className="break-all font-mono bg-neutral-100 px-1 py-0.5 rounded">9000000013,Rina Wati,mahasiswa,2401011,2025,A</code>
             <br />
-            Contoh Dosen: <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">1000000001,Dr. Budi Santoso,dosen,00123456,,</code>
+            Contoh Dosen: <code className="break-all font-mono bg-neutral-100 px-1 py-0.5 rounded">1000000001,Dr. Budi Santoso,dosen,00123456,,</code>
           </p>
         </div>
 
@@ -200,25 +223,23 @@ export function MembersPage() {
             type="file"
             accept=".csv,text/csv"
             onChange={handleFileUpload}
-            className="block text-sm text-neutral-700 file:mr-4 file:py-2 file:px-4 file:border file:border-neutral-900 file:text-xs file:font-semibold file:bg-white hover:file:bg-neutral-100 file:cursor-pointer"
+            aria-label="Pilih file CSV"
+            className="block w-full text-sm text-neutral-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-neutral-300 file:bg-white file:px-4 file:text-sm file:font-medium hover:file:bg-neutral-50 file:cursor-pointer"
           />
 
-          <textarea
-            rows={3}
+          <Textarea
+            rows={4}
+            aria-label="Isi CSV"
             placeholder="kode,nama,peran,nim_nidn,angkatan,kelas&#10;9000000013,Rina Wati,mahasiswa,2401011,2025,A"
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            className="w-full p-3 border border-neutral-300 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-neutral-900"
+            className="font-mono text-xs"
           />
 
           {statusMsg && (
-            <p
-              className={`text-sm font-medium ${
-                statusMsg.isError ? 'text-red-600' : 'text-emerald-700'
-              }`}
-            >
+            <Alert variant={statusMsg.isError ? 'error' : 'success'} onClose={() => setStatusMsg(null)}>
               {statusMsg.text}
-            </p>
+            </Alert>
           )}
 
           <Button
@@ -232,7 +253,7 @@ export function MembersPage() {
       </Card>
 
       {/* Statistik Kelompok */}
-      <Card className="p-4 space-y-2">
+      <Card className="space-y-2 p-4 sm:p-5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
           Statistik Mahasiswa per Kelompok
         </h3>
@@ -243,7 +264,7 @@ export function MembersPage() {
             Object.entries(groupStats).map(([groupName, count]) => (
               <span
                 key={groupName}
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-neutral-100 border border-neutral-200 text-xs font-medium text-neutral-800"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-800"
               >
                 <span>{groupName}:</span>
                 <span className="font-bold text-neutral-900">{count} orang</span>
@@ -252,14 +273,31 @@ export function MembersPage() {
           )}
         </div>
       </Card>
+      </div>
 
       {/* Filter & Pencarian */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-48">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center lg:gap-3">
+        <div className="sm:col-span-2 lg:order-last lg:min-w-[240px] lg:flex-1">
+          <input
+            type="search"
+            aria-label="Cari anggota"
+            placeholder="Cari kode, nama, atau NIM/NIDN..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setPage(1)
+            }}
+            className="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3.5 text-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-200"
+          />
+        </div>
+        <div className="lg:w-48">
           <Select
-            label=""
+            aria-label="Filter peran"
             value={filterRole}
-            onChange={(e) => setFilterRole(e.target.value as 'semua' | 'dosen' | 'mahasiswa')}
+            onChange={(e) => {
+              setFilterRole(e.target.value as 'semua' | 'dosen' | 'mahasiswa')
+              setPage(1)
+            }}
           >
             <option value="semua">Semua Peran</option>
             <option value="dosen">Dosen</option>
@@ -269,13 +307,14 @@ export function MembersPage() {
 
         {filterRole !== 'dosen' && (
           <>
-            <div className="w-48">
+            <div className="lg:w-48">
               <Select
-                label=""
+                aria-label="Filter angkatan"
                 value={filterCohortId}
                 onChange={(e) => {
                   setFilterCohortId(e.target.value)
                   setFilterGroupId('')
+                  setPage(1)
                 }}
               >
                 <option value="">Semua Angkatan</option>
@@ -287,11 +326,14 @@ export function MembersPage() {
               </Select>
             </div>
 
-            <div className="w-48">
+            <div className="lg:w-48">
               <Select
-                label=""
+                aria-label="Filter kelompok"
                 value={filterGroupId}
-                onChange={(e) => setFilterGroupId(e.target.value)}
+                onChange={(e) => {
+                  setFilterGroupId(e.target.value)
+                  setPage(1)
+                }}
               >
                 <option value="">Semua Kelompok</option>
                 {studentGroups
@@ -305,21 +347,11 @@ export function MembersPage() {
             </div>
           </>
         )}
-
-        <div className="flex-1 min-w-[200px]">
-          <input
-            type="text"
-            placeholder="Cari kode, nama, atau NIM/NIDN..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full min-h-11 px-3 border border-neutral-300 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          />
-        </div>
       </div>
 
       {/* Tabel Anggota */}
-      <div className="border border-neutral-200 bg-white overflow-x-auto shadow-sm">
-        <table className="w-full text-left border-collapse text-sm">
+      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+        <table className="w-full text-left border-collapse text-sm rtable">
           <thead>
             <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-700 text-xs uppercase tracking-wider">
               <th className="p-3.5 font-bold">Kode</th>
@@ -331,7 +363,7 @@ export function MembersPage() {
               <th className="p-3.5 font-bold text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-150">
+          <tbody className="divide-y divide-neutral-100">
             {isLoading ? (
               <tr>
                 <td colSpan={7} className="p-6 text-center text-neutral-500">
@@ -345,22 +377,22 @@ export function MembersPage() {
                 </td>
               </tr>
             ) : (
-              filteredMembers.map((m) => {
+              paged.items.map((m) => {
                 const profile = m.profiles?.[0]
                 const group = profile?.student_groups
                 const groupLabel = group ? `${group.cohorts?.tahun ?? ''} ${group.nama}` : '-'
 
                 return (
                   <tr key={m.id} className="hover:bg-neutral-50/60 transition-colors">
-                    <td className="p-3.5 font-mono text-xs font-semibold text-neutral-900">{m.kode}</td>
-                    <td className="p-3.5 font-medium text-neutral-900">{m.nama}</td>
-                    <td className="p-3.5">
+                    <td data-label="Kode" className="p-3.5 font-mono text-xs font-semibold text-neutral-900">{m.kode}</td>
+                    <td data-label="Nama" className="p-3.5 font-medium text-neutral-900">{m.nama}</td>
+                    <td data-label="Peran" className="p-3.5">
                       <Badge variant={m.peran === 'dosen' ? 'default' : 'outline'} size="sm">
                         {m.peran === 'dosen' ? 'Dosen' : 'Mahasiswa'}
                       </Badge>
                     </td>
-                    <td className="p-3.5 text-neutral-600 text-xs font-mono">{m.nim_nidn ?? '-'}</td>
-                    <td className="p-3.5">
+                    <td data-label="NIM/NIDN" className="p-3.5 text-neutral-600 text-xs font-mono">{m.nim_nidn ?? '-'}</td>
+                    <td data-label="Kelompok" className="p-3.5">
                       {m.peran === 'mahasiswa' ? (
                         <span className="font-medium text-neutral-800 text-xs">
                           {group ? `Kelas ${groupLabel}` : <span className="text-neutral-400">Belum ada</span>}
@@ -369,7 +401,7 @@ export function MembersPage() {
                         <span className="text-neutral-400 text-xs">-</span>
                       )}
                     </td>
-                    <td className="p-3.5">
+                    <td data-label="Status Akun" className="p-3.5">
                       {!m.aktif ? (
                         <Badge variant="secondary" size="sm">Nonaktif</Badge>
                       ) : m.activated_at ? (
@@ -378,7 +410,8 @@ export function MembersPage() {
                         <Badge variant="warning" size="sm">Belum Aktivasi</Badge>
                       )}
                     </td>
-                    <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                    <td data-label="" className="p-3.5">
+                      <div className="flex flex-wrap gap-2 pt-1 md:justify-end md:pt-0">
                       {m.peran === 'mahasiswa' && profile && (
                         <Button
                           variant="outline"
@@ -400,7 +433,8 @@ export function MembersPage() {
                       <Button
                         variant={m.aktif ? 'secondary' : 'default'}
                         size="sm"
-                        onClick={() => toggleActiveMutation.mutate({ id: m.id, aktif: !m.aktif })}
+                        onClick={() => handleToggleActive(m)}
+                        disabled={toggleActiveMutation.isPending && toggleActiveMutation.variables?.id === m.id}
                       >
                         {m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
                       </Button>
@@ -417,6 +451,7 @@ export function MembersPage() {
                           Reset Akses
                         </Button>
                       )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -425,6 +460,14 @@ export function MembersPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={paged.page}
+        pageCount={paged.pageCount}
+        total={filteredMembers.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Modal Pindah Kelompok */}
       {movingMember && (
@@ -453,23 +496,17 @@ export function MembersPage() {
               ))}
             </Select>
 
-            <div>
-              <label className="block text-sm font-semibold text-neutral-800 mb-1">
-                Alasan Perpindahan (Wajib)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Contoh: Permintaan mahasiswa karena penyesuaian jadwal magang."
-                value={pindahAlasan}
-                onChange={(e) => setPindahAlasan(e.target.value)}
-                className="w-full p-2.5 border border-neutral-300 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                required
-              />
-            </div>
+            <Textarea
+              label="Alasan Perpindahan (Wajib)"
+              placeholder="Contoh: Permintaan mahasiswa karena penyesuaian jadwal magang."
+              value={pindahAlasan}
+              onChange={(e) => setPindahAlasan(e.target.value)}
+              required
+            />
 
-            {pindahError && <p className="text-sm text-red-600 font-medium">{pindahError}</p>}
+            {pindahError && <Alert variant="error">{pindahError}</Alert>}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setMovingMember(null)}>
                 Batal
               </Button>
@@ -494,23 +531,17 @@ export function MembersPage() {
               Anggota dapat mengulang proses aktivasi dengan kode 10 digit mereka.
             </p>
 
-            <div>
-              <label className="block text-sm font-semibold text-neutral-800 mb-1">
-                Alasan Reset Akses (Wajib)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Contoh: Lupa password dan verifikasi identitas telah dikonfirmasi."
-                value={resetAlasan}
-                onChange={(e) => setResetAlasan(e.target.value)}
-                className="w-full p-2.5 border border-neutral-300 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                required
-              />
-            </div>
+            <Textarea
+              label="Alasan Reset Akses (Wajib)"
+              placeholder="Contoh: Lupa password dan verifikasi identitas telah dikonfirmasi."
+              value={resetAlasan}
+              onChange={(e) => setResetAlasan(e.target.value)}
+              required
+            />
 
-            {resetError && <p className="text-sm text-red-600 font-medium">{resetError}</p>}
+            {resetError && <Alert variant="error">{resetError}</Alert>}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setResettingMember(null)}>
                 Batal
               </Button>

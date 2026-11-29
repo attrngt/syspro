@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { z } from 'zod'
 import { copy } from '../../lib/copy'
 import { useSession, useAdminLogin, getHomeRouteByRole } from './useSession'
+import { AuthLayout, authInputClass, authButtonClass } from '../../layouts/AuthLayout'
 
 const AdminLoginSchema = z.object({
   email: z.string().email(),
@@ -36,55 +37,48 @@ export function AdminLoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-white">
-      <div className="w-full max-w-sm border border-neutral-900 p-6">
-        <h1 className="text-xl font-bold text-neutral-900">{copy.auth.adminLoginJudul}</h1>
-        <p className="text-sm text-neutral-600 mt-1">{copy.app.subjudul}</p>
+    <AuthLayout title={copy.auth.adminLoginJudul} subtitle="Khusus admin program studi.">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+        <div>
+          <label htmlFor="email" className="block text-sm font-medium text-neutral-800">
+            {copy.auth.emailLabel}
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={authInputClass}
+            required
+          />
+        </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-neutral-900">
-              {copy.auth.emailLabel}
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full min-h-11 px-3 border border-neutral-900 text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
-              required
-            />
-          </div>
+        <div>
+          <label htmlFor="password" className="block text-sm font-medium text-neutral-800">
+            {copy.auth.passwordLabel}
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={authInputClass}
+            required
+          />
+        </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-neutral-900">
-              {copy.auth.passwordLabel}
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full min-h-11 px-3 border border-neutral-900 text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
-              required
-            />
-          </div>
+        {formError && (
+          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800">
+            {formError}
+          </p>
+        )}
 
-          {formError && (
-            <p role="alert" className="text-sm text-red-700 font-medium">
-              {formError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={adminLoginMutation.isPending}
-            className="w-full min-h-11 bg-neutral-900 text-white text-sm font-medium disabled:opacity-50"
-          >
-            {copy.auth.masukBtn}
-          </button>
-        </form>
-      </div>
-    </main>
+        <button type="submit" disabled={adminLoginMutation.isPending} className={authButtonClass}>
+          {adminLoginMutation.isPending ? 'Memproses...' : copy.auth.masukBtn}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }

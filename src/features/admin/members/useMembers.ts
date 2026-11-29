@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../../lib/supabase'
 import type { MemberCsvRow } from '../../../lib/csv'
+import { functionErrorMessage } from '../../../lib/errors'
 
 export interface MemberItem {
   id: string
@@ -46,8 +47,13 @@ export function useMembers() {
         .order('peran')
         .order('kode')
       if (error) throw new Error(error.message)
+      // profiles.member_id bersifat unique, sehingga PostgREST mengembalikan relasi
+      // sebagai objek tunggal (bukan array). Normalisasi agar selalu berupa array.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- join types
-      return (data as any) as MemberItem[]
+      return ((data ?? []) as any[]).map((m) => ({
+        ...m,
+        profiles: Array.isArray(m.profiles) ? m.profiles : m.profiles ? [m.profiles] : [],
+      })) as MemberItem[]
     },
   })
 }
@@ -65,7 +71,7 @@ export function useImportMembers() {
         body: { rows },
       })
       if (error || !data?.ok) {
-        throw new Error(data?.pesan ?? error?.message ?? 'Gagal mengimpor anggota')
+        throw new Error(data?.pesan ?? (await functionErrorMessage(error, 'Gagal mengimpor anggota.')))
       }
       return data
     },
@@ -97,7 +103,7 @@ export function useResetMemberAccess() {
         { body: { member_id: memberId, alasan } }
       )
       if (error || !data?.ok) {
-        throw new Error(data?.pesan ?? error?.message ?? 'Gagal mereset akses anggota')
+        throw new Error(data?.pesan ?? (await functionErrorMessage(error, 'Gagal mereset akses anggota.')))
       }
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['members'] }),

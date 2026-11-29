@@ -1,5 +1,5 @@
 begin;
-select plan(48);
+select plan(51);
 
 -- =========================================================
 -- SETUP FIXTURES UNTUK TEST TRANSAKSI
@@ -491,6 +491,45 @@ select ok(
     where class_id = '50000000-0000-0000-0000-000000000099' and pertemuan_ke = 16 and jenis = 'uas'
   )),
   '48. Pertemuan 8 bertipe uts dan pertemuan 16 bertipe uas'
+);
+
+-- =========================================================
+-- KASUS 49-51: LIBUR PADA TANGGAL YANG SUDAH MEMILIKI SESI
+-- (regresi trigger lama holidays_cancel_sessions)
+-- =========================================================
+set local role postgres;
+insert into public.sessions (
+  id, class_id, schedule_id, pertemuan_ke, jenis, tanggal, mulai_at, selesai_at, cutoff_at
+) values (
+  '70000000-0000-0000-0000-000000000049',
+  '50000000-0000-0000-0000-000000000001',
+  '60000000-0000-0000-0000-000000000001',
+  15,
+  'reguler',
+  current_date + 60,
+  now() + interval '60 days',
+  now() + interval '60 days 2 hours',
+  now() + interval '60 days' - interval '1 hour'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+
+select lives_ok(
+  $$ select public.admin_upsert_holiday(current_date + 60, 'Tanggal merah', false) $$,
+  '49. Tanggal merah tanpa flag pada tanggal bersesi dapat disimpan'
+);
+
+select is(
+  (select status from public.sessions where id = '70000000-0000-0000-0000-000000000049'),
+  'menunggu',
+  '50. Tanggal merah tanpa flag libur kuliah tidak membatalkan sesi'
+);
+
+select is(
+  (select public.admin_upsert_holiday(current_date + 60, 'Libur perkuliahan', true)),
+  1,
+  '51. Flag libur kuliah membatalkan tepat satu sesi yang belum mulai'
 );
 
 select * from finish();

@@ -23,3 +23,21 @@ export function mapErrorMessage(err: unknown): string {
 
   return msg || copy.errors.generik
 }
+
+/**
+ * Ambil pesan dari respons Edge Function yang gagal (status non-2xx).
+ * supabase-js hanya memberi pesan generik berbahasa Inggris; isi `pesan`
+ * dari body function lebih informatif bagi admin.
+ */
+export async function functionErrorMessage(error: unknown, fallback: string): Promise<string> {
+  const ctx = (error as { context?: unknown } | null)?.context
+  if (ctx instanceof Response) {
+    try {
+      const body = (await ctx.clone().json()) as { pesan?: unknown }
+      if (typeof body?.pesan === 'string' && body.pesan) return body.pesan
+    } catch {
+      // Body bukan JSON; pakai fallback.
+    }
+  }
+  return fallback
+}

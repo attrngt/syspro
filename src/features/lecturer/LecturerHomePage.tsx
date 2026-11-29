@@ -1,127 +1,144 @@
 import { Link } from 'react-router-dom'
 import { useLecturerTodaySessions, useLecturerTagihan } from './useLecturerSessions'
-import { ModeBadge, type SessionMode, type SessionStatus } from '../../components/ui/Badge'
+import { ModeBadge } from '../../components/ui/Badge'
+import { Icon } from '../../components/ui/Icon'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { CardSkeleton } from '../../components/ui/Skeleton'
 import { formatDateWib, formatTimeWib } from '../../lib/time'
 import { copy } from '../../lib/copy'
+import { formatGroupLabel, sessionTags } from '../../lib/labels'
 
 export function LecturerHomePage() {
   const { data: sessions, isLoading: sessionsLoading } = useLecturerTodaySessions()
   const { data: tagihanList } = useLecturerTagihan()
-  const todayLabel = formatDateWib(new Date())
+  const now = new Date()
 
-  const pendingTagihan = (tagihanList ?? []).filter(
-    (t) => t.status === 'menunggu' || t.status === 'diajukan'
-  )
+  const pendingTagihan = (tagihanList ?? []).filter((t) => t.status === 'menunggu' || t.status === 'diajukan')
+  const waitingCount = (sessions ?? []).filter(
+    (s) => s.mode === null && s.status === 'menunggu' && new Date(s.mulai_at) > now
+  ).length
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-        <h1 className="text-xl font-bold text-neutral-900">{copy.dosen.sesiHariIni}</h1>
-        <span className="text-xs font-semibold px-2.5 py-1 bg-neutral-100 rounded-md text-neutral-700">
-          {todayLabel}
-        </span>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={copy.dosen.sesiHariIni}
+        description={
+          <>
+            {formatDateWib(now)}
+            {waitingCount > 0 && (
+              <span className="ml-2 font-medium text-amber-700">· {waitingCount} menunggu konfirmasi</span>
+            )}
+          </>
+        }
+      />
 
       {/* Kartu Tagihan Kelas Pengganti di atas daftar jika ada (PRD A.1.11) */}
       {pendingTagihan.length > 0 && (
-        <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/80 shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-amber-900 font-semibold text-sm">
-            <svg className="w-5 h-5 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>{copy.dosen.tagihanPerhatian}</span>
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <div className="text-sm font-semibold text-amber-900">{copy.dosen.tagihanPerhatian}</div>
+              <p className="mt-0.5 text-xs text-amber-800">
+                Terdapat {pendingTagihan.length} sesi perkuliahan yang perlu diajukan kelas penggantinya.
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-amber-800">
-            Terdapat {pendingTagihan.length} sesi perkuliahan yang perlu diajukan kelas penggantinya.
-          </p>
-          <div className="pt-1">
-            <Link
-              to="/dosen/tagihan"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 bg-amber-600 text-white rounded-lg text-xs font-semibold hover:bg-amber-700 transition-colors w-full sm:w-auto"
-            >
-              {copy.dosen.ajukanJadwalBtn} →
-            </Link>
-          </div>
+          <Link
+            to="/dosen/tagihan"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
+          >
+            {copy.dosen.ajukanJadwalBtn}
+          </Link>
         </div>
       )}
 
       {sessionsLoading ? (
-        <p className="text-sm text-neutral-500 py-6 text-center">Memuat jadwal hari ini...</p>
+        <div className="space-y-3">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       ) : !sessions || sessions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 bg-neutral-50/50">
+        <div className="rounded-xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm text-neutral-500">
           {copy.dosen.tidakAdaSesiHariIni}
+          <div className="mt-3">
+            <Link to="/dosen/jadwal" className="inline-flex min-h-11 items-center font-medium text-neutral-900 underline underline-offset-4">
+              Lihat jadwal mengajar
+            </Link>
+          </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 lg:grid-cols-2">
           {sessions.map((s) => {
             const cls = s.classes
-            const courseName = cls?.courses?.nama ?? 'Mata Kuliah'
-            const groupTahun = cls?.student_groups?.cohorts?.tahun ?? ''
-            const groupNama = cls?.student_groups?.nama ?? ''
-            const groupLabel = `${groupTahun} ${groupNama}`.trim() || '-'
-            const nTotal = cls?.jumlah_pertemuan ?? 16
+            const nTotal = cls?.jumlah_pertemuan ?? s.pertemuan_ke
+            const started = new Date(s.mulai_at) <= now
+            const locked = started || s.status === 'dibatalkan' || s.status === 'selesai'
+            const needsConfirm = !locked && s.mode === null
+            const tags = sessionTags(s)
 
             return (
               <div
                 key={s.id}
-                className="rounded-xl border border-neutral-200/90 bg-white p-4 shadow-xs space-y-3 hover:border-neutral-300 transition-colors"
+                className={`flex flex-col gap-3 rounded-xl border bg-white p-4 ${
+                  needsConfirm ? 'border-amber-300' : 'border-neutral-200'
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <div className="text-sm font-bold text-neutral-900 tracking-tight">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="font-mono text-sm font-semibold text-neutral-900">
                     {formatTimeWib(s.mulai_at)} – {formatTimeWib(s.selesai_at)} WIB
                   </div>
-                  <ModeBadge mode={s.mode as SessionMode} status={s.status as SessionStatus} />
+                  <ModeBadge mode={s.mode} status={s.status} />
                 </div>
 
                 <div>
-                  <div className="font-bold text-base text-neutral-900">{courseName}</div>
-                  <div className="flex items-center gap-2 mt-1 text-xs text-neutral-600">
+                  <div className={`font-semibold leading-snug text-neutral-900 ${s.status === 'dibatalkan' ? 'line-through text-neutral-500' : ''}`}>
+                    {cls?.courses?.nama ?? 'Mata Kuliah'}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600">
                     <span className="font-medium text-neutral-800">
-                      {copy.dosen.kelasLabel(groupLabel)}
+                      {copy.dosen.kelasLabel(formatGroupLabel(cls?.student_groups))}
                     </span>
-                    <span>•</span>
+                    <span className="text-neutral-300">•</span>
                     <span>{copy.dosen.pertemuanLabel(s.pertemuan_ke, nTotal)}</span>
-                    {s.pengganti_dari_id && (
-                      <>
-                        <span>•</span>
-                        <span className="text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded">
-                          Pengganti
-                        </span>
-                      </>
-                    )}
+                    {tags.map((t) => (
+                      <span key={t} className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">
+                        {t}
+                      </span>
+                    ))}
                   </div>
                 </div>
 
                 {(s.ruangan || s.link_online) && (
-                  <div className="text-xs bg-neutral-50 p-2.5 rounded-lg border border-neutral-100 flex items-center justify-between gap-2">
-                    <span className="text-neutral-700">
-                      <strong>Lokasi:</strong> {s.ruangan || 'Online'}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 px-3 py-2 text-xs">
+                    <span className="flex items-center gap-1.5 text-neutral-700">
+                      <Icon name="pin" className="h-3.5 w-3.5 text-neutral-400" />
+                      {s.ruangan || 'Online'}
                     </span>
                     {s.link_online && (
                       <a
                         href={s.link_online}
                         target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 hover:underline font-medium min-h-[30px] flex items-center"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 items-center gap-1 font-semibold text-status-online hover:underline"
                       >
-                        {copy.lokasi.bukaLink} ↗
+                        {copy.lokasi.bukaLink}
+                        <Icon name="external" className="h-3.5 w-3.5" />
                       </a>
                     )}
                   </div>
                 )}
 
-                <div className="pt-1">
-                  <Link
-                    to={`/dosen/sesi/${s.id}`}
-                    className="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg border border-neutral-900 bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 transition-colors"
-                  >
-                    {s.mode === null ? 'Konfirmasi Mode' : 'Ubah Mode / Detail'}
-                  </Link>
-                </div>
+                <Link
+                  to={`/dosen/sesi/${s.id}`}
+                  className={`mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+                    locked
+                      ? 'border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-50'
+                      : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                  }`}
+                >
+                  {locked ? 'Lihat Detail' : s.mode === null ? 'Konfirmasi Mode' : 'Ubah Mode / Detail'}
+                </Link>
               </div>
             )
           })}

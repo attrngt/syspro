@@ -14,6 +14,11 @@ import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { mapErrorMessage } from '../../../lib/errors'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Alert } from '../../../components/ui/Alert'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { useToast } from '../../../app/providers/useToast'
+import { formatDateWib } from '../../../lib/time'
 
 const SemesterSchema = z
   .object({
@@ -49,6 +54,9 @@ export function SemestersPage() {
   // Modal Generate Sesi
   const [isGenModalOpen, setIsGenModalOpen] = useState(false)
   const [genSemId, setGenSemId] = useState('')
+  const [modalError, setModalError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; nama: string } | null>(null)
+  const toast = useToast()
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -80,7 +88,12 @@ export function SemestersPage() {
     e.preventDefault()
     setErrorMsg(null)
     setSuccessMsg(null)
+    setModalError(null)
     if (!fromSemId || !toSemId) return
+    if (fromSemId === toSemId) {
+      setModalError('Semester sumber dan tujuan harus berbeda.')
+      return
+    }
 
     copyMutation.mutate(
       { fromSemesterId: fromSemId, toSemesterId: toSemId },
@@ -89,7 +102,7 @@ export function SemestersPage() {
           setIsCopyModalOpen(false)
           setSuccessMsg(`Berhasil menyalin ${count} kelas dari semester sebelumnya.`)
         },
-        onError: (err) => setErrorMsg(mapErrorMessage(err)),
+        onError: (err) => setModalError(mapErrorMessage(err)),
       }
     )
   }
@@ -98,6 +111,7 @@ export function SemestersPage() {
     e.preventDefault()
     setErrorMsg(null)
     setSuccessMsg(null)
+    setModalError(null)
     if (!genSemId) return
 
     generateMutation.mutate(genSemId, {
@@ -105,45 +119,52 @@ export function SemestersPage() {
         setIsGenModalOpen(false)
         setSuccessMsg(copy.admin.semester.generateSukses(count))
       },
-      onError: (err) => setErrorMsg(mapErrorMessage(err)),
+      onError: (err) => setModalError(mapErrorMessage(err)),
     })
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-neutral-900">{copy.admin.semester.judul}</h1>
-          <p className="text-sm text-neutral-600 mt-1">
-            Kelola periode semester aktif, salin konfigurasi kelas, dan generate sesi perkuliahan.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setIsCopyModalOpen(true)} variant="outline" size="sm">
-            {copy.admin.semester.salin}
-          </Button>
-          <Button onClick={() => setIsGenModalOpen(true)} size="sm">
-            {copy.admin.semester.generate}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title={copy.admin.semester.judul}
+        description="Kelola periode semester aktif, salin konfigurasi kelas, dan generate sesi perkuliahan."
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                setModalError(null)
+                setIsCopyModalOpen(true)
+              }}
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              {copy.admin.semester.salin}
+            </Button>
+            <Button
+              onClick={() => {
+                setModalError(null)
+                setIsGenModalOpen(true)
+              }}
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              {copy.admin.semester.generate}
+            </Button>
+          </>
+        }
+      />
 
       {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-800">
-          ✓ {successMsg}
-        </div>
-      )}
-
-      {errorMsg && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-800">
-          {errorMsg}
-        </div>
+        <Alert variant="success" onClose={() => setSuccessMsg(null)}>
+          {successMsg}
+        </Alert>
       )}
 
       {/* Form Tambah Semester */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-neutral-200 bg-white p-6 space-y-4 max-w-xl shadow-xs"
+        className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs sm:p-6 lg:max-w-2xl"
       >
         <h2 className="font-bold text-base text-neutral-900">{copy.admin.semester.tambah}</h2>
         <Input
@@ -170,17 +191,19 @@ export function SemestersPage() {
             required
           />
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium text-neutral-700 cursor-pointer pt-1">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700">
           <input
             type="checkbox"
             checked={aktif}
             onChange={(e) => setAktif(e.target.checked)}
-            className="w-4 h-4 rounded text-neutral-900 focus:ring-neutral-900"
+            className="h-5 w-5 rounded accent-neutral-900"
           />
           Jadikan sebagai semester aktif saat ini
         </label>
 
-        <Button type="submit" isLoading={createMutation.isPending}>
+        {errorMsg && <Alert variant="error">{errorMsg}</Alert>}
+
+        <Button type="submit" isLoading={createMutation.isPending} className="w-full sm:w-auto">
           Simpan Semester Baru
         </Button>
       </form>
@@ -188,14 +211,14 @@ export function SemestersPage() {
       {/* Tabel Semester */}
       <div className="rounded-xl border border-neutral-200 bg-white shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm rtable">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-bold text-neutral-500 uppercase">
                 <th className="p-3.5">Nama</th>
                 <th className="p-3.5">Mulai</th>
                 <th className="p-3.5">Selesai</th>
                 <th className="p-3.5">Status</th>
-                <th className="p-3.5">Aksi</th>
+                <th className="p-3.5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
@@ -214,10 +237,10 @@ export function SemestersPage() {
               ) : (
                 semesters?.map((s) => (
                   <tr key={s.id} className="hover:bg-neutral-50/60">
-                    <td className="p-3.5 font-bold text-neutral-900">{s.nama}</td>
-                    <td className="p-3.5 font-mono text-xs">{s.tanggal_mulai}</td>
-                    <td className="p-3.5 font-mono text-xs">{s.tanggal_selesai}</td>
-                    <td className="p-3.5">
+                    <td data-label="Nama" className="p-3.5 font-bold text-neutral-900">{s.nama}</td>
+                    <td data-label="Mulai" className="p-3.5 text-sm">{formatDateWib(s.tanggal_mulai)} {s.tanggal_mulai.slice(0, 4)}</td>
+                    <td data-label="Selesai" className="p-3.5 text-sm">{formatDateWib(s.tanggal_selesai)} {s.tanggal_selesai.slice(0, 4)}</td>
+                    <td data-label="Status" className="p-3.5">
                       {s.aktif ? (
                         <span className="inline-block px-2.5 py-1 text-xs font-bold bg-emerald-600 text-white rounded">
                           Aktif
@@ -228,13 +251,20 @@ export function SemestersPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-3.5 space-x-2">
+                    <td data-label="" className="p-3.5">
+                      <div className="flex flex-wrap gap-2 pt-1 md:justify-end md:pt-0">
                       {!s.aktif && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => activateMutation.mutate(s.id)}
+                          loading={activateMutation.isPending && activateMutation.variables === s.id}
+                          onClick={() =>
+                            activateMutation.mutate(s.id, {
+                              onSuccess: () => toast.success(`${s.nama} dijadikan semester aktif.`),
+                              onError: (err) => toast.error(mapErrorMessage(err)),
+                            })
+                          }
                         >
                           Set Aktif
                         </Button>
@@ -243,11 +273,12 @@ export function SemestersPage() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteMutation.mutate(s.id)}
+                        onClick={() => setDeleting({ id: s.id, nama: s.nama })}
                         className="text-rose-600 hover:bg-rose-50"
                       >
                         Hapus
                       </Button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -293,7 +324,9 @@ export function SemestersPage() {
             ))}
           </Select>
 
-          <div className="flex justify-end gap-2 pt-2">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setIsCopyModalOpen(false)}>
               Batal
             </Button>
@@ -330,7 +363,9 @@ export function SemestersPage() {
             <strong>Catatan:</strong> UTS akan dijadwalkan pada pertemuan ke-⌊N/2⌋ dan UAS pada pertemuan ke-N. Sesi pada tanggal libur perkuliahan akan otomatis dibatalkan dan dibuatkan tagihan pengganti.
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          {modalError && <Alert variant="error">{modalError}</Alert>}
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setIsGenModalOpen(false)}>
               Batal
             </Button>
@@ -340,6 +375,29 @@ export function SemestersPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={!!deleting}
+        title="Hapus semester?"
+        variant="danger"
+        confirmLabel="Ya, Hapus"
+        loading={deleteMutation.isPending}
+        onClose={() => setDeleting(null)}
+        onConfirm={() =>
+          deleting &&
+          deleteMutation.mutate(deleting.id, {
+            onSuccess: () => {
+              toast.success(`Semester ${deleting.nama} dihapus.`)
+              setDeleting(null)
+            },
+            onError: (err) => {
+              toast.error(mapErrorMessage(err), 'Gagal menghapus semester')
+              setDeleting(null)
+            },
+          })
+        }
+        description={`Semester "${deleting?.nama ?? ''}" akan dihapus permanen.`}
+      />
     </div>
   )
 }

@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useCourses, useCreateCourse, useDeleteCourse } from './useCourses'
+import { copy } from '../../../lib/copy'
+import { mapErrorMessage } from '../../../lib/errors'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Alert } from '../../../components/ui/Alert'
+import { Button } from '../../../components/ui/Button'
+import { Input } from '../../../components/ui/Input'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { useToast } from '../../../app/providers/useToast'
 
 const CourseSchema = z.object({
   kode: z.string().min(2, 'Kode wajib diisi'),
@@ -17,6 +25,8 @@ export function CoursesPage() {
   const [nama, setNama] = useState('')
   const [sks, setSks] = useState('3')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; nama: string } | null>(null)
+  const toast = useToast()
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -35,104 +45,137 @@ export function CoursesPage() {
         setKode('')
         setNama('')
         setSks('3')
+        toast.success('Mata kuliah berhasil disimpan.')
       },
-      onError: (err) => setErrorMsg(err.message),
+      onError: (err) => setErrorMsg(mapErrorMessage(err)),
     })
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Manajemen Mata Kuliah</h1>
-        <p className="text-sm text-neutral-600 mt-1">Kelola daftar mata kuliah Program Studi Produksi Media.</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={copy.admin.mataKuliah.judul}
+        description="Kelola daftar mata kuliah Program Studi Produksi Media."
+      />
 
-      <form onSubmit={handleSubmit} className="border border-neutral-900 bg-white p-6 space-y-4 max-w-xl">
-        <h2 className="font-bold text-base">Tambah Mata Kuliah</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium">Kode MK</label>
-            <input
-              type="text"
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
+        <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs sm:p-5">
+          <h2 className="font-semibold text-neutral-900">{copy.admin.mataKuliah.tambah}</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <Input
+              label={copy.admin.mataKuliah.kode}
               placeholder="PM104"
               value={kode}
               onChange={(e) => setKode(e.target.value)}
-              className="mt-1 w-full min-h-11 px-3 border border-neutral-900"
+              className="font-mono uppercase"
+              required
+            />
+            <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
+              <Input
+                label={copy.admin.mataKuliah.nama}
+                placeholder="Sinematografi Dasar"
+                value={nama}
+                onChange={(e) => setNama(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="w-32">
+            <Input
+              label="SKS (1–6)"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={6}
+              value={sks}
+              onChange={(e) => setSks(e.target.value)}
               required
             />
           </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Nama Mata Kuliah</label>
-            <input
-              type="text"
-              placeholder="Sinematografi Dasar"
-              value={nama}
-              onChange={(e) => setNama(e.target.value)}
-              className="mt-1 w-full min-h-11 px-3 border border-neutral-900"
-              required
-            />
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium">SKS (1–6)</label>
-          <input
-            type="number"
-            min={1}
-            max={6}
-            value={sks}
-            onChange={(e) => setSks(e.target.value)}
-            className="mt-1 w-28 min-h-11 px-3 border border-neutral-900"
-            required
-          />
-        </div>
 
-        {errorMsg && <p className="text-sm text-red-700 font-medium">{errorMsg}</p>}
+          {errorMsg && <Alert variant="error">{errorMsg}</Alert>}
 
-        <button
-          type="submit"
-          disabled={createMutation.isPending}
-          className="min-h-11 px-6 bg-neutral-900 text-white text-sm font-medium disabled:opacity-50"
-        >
-          Simpan Mata Kuliah
-        </button>
-      </form>
+          <Button type="submit" loading={createMutation.isPending} className="w-full sm:w-auto">
+            Simpan Mata Kuliah
+          </Button>
+        </form>
 
-      <div className="border border-neutral-900 bg-white">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-neutral-900 bg-neutral-100">
-              <th className="p-3 font-bold">Kode</th>
-              <th className="p-3 font-bold">Nama Mata Kuliah</th>
-              <th className="p-3 font-bold">SKS</th>
-              <th className="p-3 font-bold">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr>
-                <td colSpan={4} className="p-4 text-neutral-600">Memuat data...</td>
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+          <table className="w-full border-collapse text-left text-sm rtable">
+            <thead>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wider text-neutral-600">
+                <th className="p-3.5 font-bold">Kode</th>
+                <th className="p-3.5 font-bold">Nama Mata Kuliah</th>
+                <th className="p-3.5 font-bold">SKS</th>
+                <th className="p-3.5 text-right font-bold">Aksi</th>
               </tr>
-            ) : (
-              courses?.map((c) => (
-                <tr key={c.id} className="border-b border-neutral-200">
-                  <td className="p-3 font-mono font-medium">{c.kode}</td>
-                  <td className="p-3">{c.nama}</td>
-                  <td className="p-3">{c.sks}</td>
-                  <td className="p-3">
-                    <button
-                      type="button"
-                      onClick={() => deleteMutation.mutate(c.id)}
-                      className="min-h-11 px-3 border border-neutral-300 text-xs text-red-700 font-medium hover:bg-neutral-100"
-                    >
-                      Hapus
-                    </button>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={4} className="p-6 text-center text-neutral-500">
+                    Memuat data...
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : !courses || courses.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="p-6 text-center text-neutral-500">
+                    Belum ada mata kuliah.
+                  </td>
+                </tr>
+              ) : (
+                courses.map((c) => (
+                  <tr key={c.id} className="hover:bg-neutral-50/60">
+                    <td data-label="Kode" className="p-3.5 font-mono font-semibold">
+                      {c.kode}
+                    </td>
+                    <td data-label="Nama Mata Kuliah" className="p-3.5 font-medium text-neutral-900">
+                      {c.nama}
+                    </td>
+                    <td data-label="SKS" className="p-3.5">
+                      {c.sks}
+                    </td>
+                    <td data-label="" className="p-3.5 md:text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleting({ id: c.id, nama: c.nama })}
+                        className="text-rose-600 hover:bg-rose-50"
+                      >
+                        Hapus
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={!!deleting}
+        title="Hapus mata kuliah?"
+        variant="danger"
+        confirmLabel="Ya, Hapus"
+        loading={deleteMutation.isPending}
+        onClose={() => setDeleting(null)}
+        onConfirm={() =>
+          deleting &&
+          deleteMutation.mutate(deleting.id, {
+            onSuccess: () => {
+              toast.success(`Mata kuliah ${deleting.nama} dihapus.`)
+              setDeleting(null)
+            },
+            onError: (err) => {
+              toast.error(mapErrorMessage(err), 'Gagal menghapus mata kuliah')
+              setDeleting(null)
+            },
+          })
+        }
+        description={`Mata kuliah "${deleting?.nama ?? ''}" akan dihapus permanen.`}
+      />
     </div>
   )
 }

@@ -1,27 +1,31 @@
 export function InstallGuide() {
   return (
-    <div className="border border-neutral-900 p-4 space-y-3 bg-white">
-      <h2 className="font-bold text-sm">Panduan Instal Aplikasi (PWA)</h2>
-      <p className="text-xs text-neutral-700">
-        Instal SysPro di perangkat Anda untuk akses jadwal offline dan notifikasi instan.
-      </p>
-      <div className="space-y-2 text-xs text-neutral-800">
-        <div>
-          <span className="font-bold">iOS (Safari - Wajib iOS 16.4+ untuk Web Push):</span>
-          <ol className="list-decimal list-inside mt-1 space-y-0.5 text-neutral-700">
+    <section className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-5">
+      <div>
+        <h2 className="text-sm font-semibold text-neutral-900">Panduan Instal Aplikasi (PWA)</h2>
+        <p className="mt-0.5 text-xs text-neutral-500">
+          Instal SysPro di perangkat Anda untuk akses jadwal offline dan notifikasi instan.
+        </p>
+      </div>
+      <div className="grid gap-3 text-xs text-neutral-700 sm:grid-cols-2">
+        <div className="rounded-lg bg-neutral-50 p-3">
+          <div className="font-semibold text-neutral-900">iOS (Safari, wajib iOS 16.4+ untuk Web Push)</div>
+          <ol className="mt-1.5 list-inside list-decimal space-y-1">
             <li>Ketuk tombol Bagikan (Share) di bagian bawah Safari.</li>
-            <li>Pilih menu <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.</li>
-            <li>Buka aplikasi SysPro dari Layar Utama, lalu aktifkan notifikasi di halaman ini.</li>
+            <li>
+              Pilih <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.
+            </li>
+            <li>Buka SysPro dari Layar Utama, lalu aktifkan notifikasi di halaman ini.</li>
           </ol>
         </div>
-        <div className="pt-1">
-          <span className="font-bold">Android (Chrome) / Desktop:</span>
-          <p className="text-neutral-700 mt-0.5">
-            Ketuk menu titik tiga di pojok kanan atas browser, lalu pilih{' '}
-            <strong>"Instal aplikasi"</strong> atau <strong>"Tambahkan ke Layar utama"</strong>.
+        <div className="rounded-lg bg-neutral-50 p-3">
+          <div className="font-semibold text-neutral-900">Android (Chrome) / Desktop</div>
+          <p className="mt-1.5">
+            Ketuk menu titik tiga di pojok kanan atas browser, lalu pilih <strong>"Instal aplikasi"</strong> atau{' '}
+            <strong>"Tambahkan ke Layar utama"</strong>.
           </p>
         </div>
       </div>
-    </div>
+    </section>
   )
 }
