@@ -42,7 +42,7 @@ export function Modal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-      <div className="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+      <div className="flex min-h-full items-end justify-center sm:items-center sm:p-4">
         <div
           className="fixed inset-0 bg-neutral-900/60 backdrop-blur-xs transition-opacity"
           aria-hidden="true"
@@ -50,18 +50,19 @@ export function Modal({
         ></div>
 
         <div
-          className={`relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 w-full ${maxWidthClass} border border-neutral-100`}
+          className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white text-left shadow-2xl sm:my-8 sm:max-h-[90dvh] sm:rounded-2xl ${maxWidthClass} border border-neutral-100`}
         >
-          <div className="p-5 sm:p-6 border-b border-neutral-100 flex items-start justify-between gap-4">
-            <div>
-              <h3 id="modal-title" className="text-lg font-bold text-neutral-900">
+          <div className="shrink-0 px-5 py-4 sm:px-6 border-b border-neutral-100 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h3 id="modal-title" className="text-base sm:text-lg font-bold text-neutral-900">
                 {title}
               </h3>
               {description && <p className="text-sm text-neutral-500 mt-1">{description}</p>}
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="text-neutral-400 hover:text-neutral-700 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors"
+              className="-mr-2 -mt-1 shrink-0 text-neutral-400 hover:text-neutral-700 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors"
               aria-label="Tutup modal"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -69,7 +70,7 @@ export function Modal({
               </svg>
             </button>
           </div>
-          <div className="p-5 sm:p-6">{children}</div>
+          <div className="overflow-y-auto px-5 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">{children}</div>
         </div>
       </div>
     </div>

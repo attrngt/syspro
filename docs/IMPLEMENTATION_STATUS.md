@@ -133,3 +133,30 @@ Tidak ada tag `TODO` keputusan lain yang belum terselesaikan.
 3. **Regenerasi Kunci VAPID di Masa Depan:**
    - *Risiko:* Jika VAPID key digenerate ulang setelah fase produksi berjalan, seluruh endpoint langganan push yang tersimpan di `push_subscriptions` akan menjadi invalid.
    - *Mitigasi:* Dokumentasi di `docs/DEPLOY.md` telah memberikan peringatan keras (*warning alert*) agar VAPID keys produksi diarsipkan dan tidak diubah setelah sistem go-live.
+
+---
+
+## 6. Pembaruan 29 November 2026: Perbaikan UI Responsif dan Bug Fungsional
+
+Diuji end-to-end terhadap stack Supabase lokal (migrasi + seed) untuk tiga peran di lebar 360 px, 768 px, dan 1366 px. Aturan bisnis tidak diubah.
+
+### 6.1 Bug yang diperbaiki
+
+| Area | Masalah | Perbaikan |
+|---|---|---|
+| Libur perkuliahan | `admin_upsert_holiday` gagal ("Mode dan status sesi hanya boleh diubah lewat fungsi resmi") setiap kali tanggal sudah memiliki sesi, karena trigger lama v1 `holidays_cancel_sessions` meng-UPDATE sesi tanpa `app.via_rpc`. Trigger itu juga membatalkan sesi untuk tanggal merah tanpa flag (melanggar 6.8). | Migrasi `20261129140000_drop_legacy_holiday_trigger.sql` menghapus trigger dan fungsinya. pgTAP 49–51 ditambahkan. |
+| Anggota | `profiles` dari `members` dikembalikan PostgREST sebagai objek (relasi `member_id` unik), tetapi kode membaca `profiles[0]`. Akibatnya statistik kelompok, filter angkatan/kelompok, dan tombol Pindah Kelompok tidak berfungsi. | Normalisasi ke array di `useMembers`. |
+| Kelas pengganti | Nilai default `datetime-local` dibuat dari `toISOString()` (UTC) sehingga tampil 7 jam lebih awal; nilai input tidak dibaca eksplisit sebagai WIB. | Helper `toDateTimeLocalWib` / `fromDateTimeLocalWib` di `lib/time.ts` beserta unit test. |
+| Kelas pengganti (admin) | Form setujui/jadwalkan terisi ruangan dummy ("R.401", "Lab Audio"). | Dikosongkan. |
+| Jadwal dosen & mahasiswa | Hanya menampilkan 7 hari ke depan / bulan berjalan tanpa navigasi, sehingga jadwal semester tidak bisa dilihat. | Kalender minggu/bulan dengan navigasi (`features/schedule/ScheduleCalendar.tsx`). |
+| Cache offline | Cache jadwal mahasiswa di `localStorage` tidak terikat akun dan dianggap segar 5 menit; cache tidak dibersihkan saat keluar. | Cache diikat ke `profile.id`, diberi `initialDataUpdatedAt`, dan dibersihkan saat keluar. Persist IndexedDB di-debounce. |
+| Edge Function | Error non-2xx tampil sebagai pesan Inggris generik dari supabase-js. | `functionErrorMessage` membaca `pesan` dari body. |
+
+### 6.2 UI/UX
+
+- Layout admin: sidebar desktop dan drawer di mobile/tablet. Layout dosen/mahasiswa: navigasi atas di desktop, navigasi bawah dengan ikon dan badge notifikasi belum dibaca di mobile/tablet.
+- Tabel admin menjadi kartu di layar < 768 px (`.rtable` di `styles/index.css`).
+- Pencarian, filter tanggal, dan paginasi di Pantau Sesi dan Anggota. Pencarian dan filter semester di Kelas.
+- Konfirmasi untuk aksi destruktif: mode "Tidak Ada" (dosen dan admin), hapus semester, mata kuliah, kelas, libur. Simpan libur perkuliahan selalu menampilkan pratinjau dampak (6.8).
+- Umpan balik lewat toast. Error di dalam modal tampil di modal.
+- Code splitting per halaman (bundle awal dari 762 KB menjadi 385 KB).

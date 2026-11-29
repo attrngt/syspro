@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
+import { queryClient } from '../queryClient'
+import { clearStudentScheduleCache } from '../../features/student/useStudentSessions'
 import { AuthContext, type UserProfile, type UserRole } from '../../features/auth/useSession'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -57,6 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut()
+    // Bersihkan cache data agar tidak terlihat oleh akun lain di perangkat yang sama.
+    queryClient.clear()
+    clearStudentScheduleCache()
     setProfile(null)
     setSession(null)
   }

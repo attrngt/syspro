@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { RequireAuth } from './guards/RequireAuth'
 import { RequireRole } from './guards/RequireRole'
@@ -7,27 +8,40 @@ import { ActivatePage } from '../features/auth/ActivatePage'
 import { AdminLoginPage } from '../features/auth/AdminLoginPage'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { AppShell } from '../layouts/AppShell'
-import { AdminHomePage } from '../features/admin/AdminHomePage'
-import { SemestersPage } from '../features/admin/semesters/SemestersPage'
-import { CohortsPage } from '../features/admin/cohorts/CohortsPage'
-import { CoursesPage } from '../features/admin/courses/CoursesPage'
-import { ClassesPage } from '../features/admin/classes/ClassesPage'
-import { MembersPage } from '../features/admin/members/MembersPage'
-import { HolidaysPage } from '../features/admin/holidays/HolidaysPage'
-import { SessionsAdminPage } from '../features/admin/sessions/SessionsAdminPage'
-import { AdminTagihanPage } from '../features/admin/tagihan/AdminTagihanPage'
-import { AdminLogsPage } from '../features/admin/logs/AdminLogsPage'
-import { LecturerHomePage } from '../features/lecturer/LecturerHomePage'
-import { LecturerSchedulePage } from '../features/lecturer/LecturerSchedulePage'
-import { SessionConfirmPage } from '../features/lecturer/SessionConfirmPage'
-import { LecturerTagihanPage } from '../features/lecturer/LecturerTagihanPage'
-import { StudentHomePage } from '../features/student/StudentHomePage'
-import { StudentSchedulePage } from '../features/student/StudentSchedulePage'
-import { StudentSessionPage } from '../features/student/StudentSessionPage'
-import { NotificationListPage } from '../features/notifications/NotificationListPage'
-import { ProfilePage } from '../features/profile/ProfilePage'
+const AdminHomePage = lazy(() => import('../features/admin/AdminHomePage').then((m) => ({ default: m.AdminHomePage })))
+const SemestersPage = lazy(() => import('../features/admin/semesters/SemestersPage').then((m) => ({ default: m.SemestersPage })))
+const CohortsPage = lazy(() => import('../features/admin/cohorts/CohortsPage').then((m) => ({ default: m.CohortsPage })))
+const CoursesPage = lazy(() => import('../features/admin/courses/CoursesPage').then((m) => ({ default: m.CoursesPage })))
+const ClassesPage = lazy(() => import('../features/admin/classes/ClassesPage').then((m) => ({ default: m.ClassesPage })))
+const MembersPage = lazy(() => import('../features/admin/members/MembersPage').then((m) => ({ default: m.MembersPage })))
+const HolidaysPage = lazy(() => import('../features/admin/holidays/HolidaysPage').then((m) => ({ default: m.HolidaysPage })))
+const SessionsAdminPage = lazy(() => import('../features/admin/sessions/SessionsAdminPage').then((m) => ({ default: m.SessionsAdminPage })))
+const AdminTagihanPage = lazy(() => import('../features/admin/tagihan/AdminTagihanPage').then((m) => ({ default: m.AdminTagihanPage })))
+const AdminLogsPage = lazy(() => import('../features/admin/logs/AdminLogsPage').then((m) => ({ default: m.AdminLogsPage })))
+const LecturerHomePage = lazy(() => import('../features/lecturer/LecturerHomePage').then((m) => ({ default: m.LecturerHomePage })))
+const LecturerSchedulePage = lazy(() => import('../features/lecturer/LecturerSchedulePage').then((m) => ({ default: m.LecturerSchedulePage })))
+const SessionConfirmPage = lazy(() => import('../features/lecturer/SessionConfirmPage').then((m) => ({ default: m.SessionConfirmPage })))
+const LecturerTagihanPage = lazy(() => import('../features/lecturer/LecturerTagihanPage').then((m) => ({ default: m.LecturerTagihanPage })))
+const StudentHomePage = lazy(() => import('../features/student/StudentHomePage').then((m) => ({ default: m.StudentHomePage })))
+const StudentSchedulePage = lazy(() => import('../features/student/StudentSchedulePage').then((m) => ({ default: m.StudentSchedulePage })))
+const StudentSessionPage = lazy(() => import('../features/student/StudentSessionPage').then((m) => ({ default: m.StudentSessionPage })))
+const NotificationListPage = lazy(() => import('../features/notifications/NotificationListPage').then((m) => ({ default: m.NotificationListPage })))
+const ProfilePage = lazy(() => import('../features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 import { useSession, getHomeRouteByRole } from '../features/auth/useSession'
 import { ReloadPrompt } from '../components/pwa/ReloadPrompt'
+
+function PageFallback() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center text-sm text-neutral-500" role="status">
+      Memuat...
+    </div>
+  )
+}
+
+function ProfileShell() {
+  const { profile } = useSession()
+  return profile?.role === 'admin' ? <AdminLayout /> : <AppShell />
+}
 
 function RootRedirect() {
   const { profile, loading } = useSession()
@@ -40,6 +54,7 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <ReloadPrompt />
+      <Suspense fallback={<PageFallback />}>
       <Routes>
         {/* Rute Publik Terlindungi Tamu (GuestOnly) */}
         <Route
@@ -72,7 +87,7 @@ export function AppRouter() {
           <Route path="/" element={<RootRedirect />} />
 
           {/* Rute Bersama Profil di dalam AppShell */}
-          <Route element={<AppShell />}>
+          <Route element={<ProfileShell />}>
             <Route path="/profil" element={<ProfilePage />} />
           </Route>
 
@@ -116,6 +131,7 @@ export function AppRouter() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

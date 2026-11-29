@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useModeChangeLogs, useSystemAdminLogs } from './useAdminLogs'
 import { formatDateWib, formatTimeWib } from '../../../lib/time'
+import { modeLabel, sumberLabel } from '../../../lib/labels'
+import { PageHeader } from '../../../components/ui/PageHeader'
 
 export function AdminLogsPage() {
   const [tab, setTab] = useState<'mode' | 'admin'>('mode')
@@ -9,63 +11,60 @@ export function AdminLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Log Audit & Riwayat</h1>
-          <p className="text-sm text-neutral-600 mt-1">
-            Catatan permanen seluruh perubahan mode kuliah dan aksi admin.
-          </p>
-        </div>
+      <PageHeader
+        title="Log Audit & Riwayat"
+        description="Catatan permanen seluruh perubahan mode kuliah dan aksi admin."
+      />
 
-        <div className="flex border border-neutral-900 bg-white">
+      <div className="inline-flex w-full rounded-lg border border-neutral-300 bg-white p-0.5 sm:w-auto" role="tablist">
+        {(
+          [
+            { id: 'mode', label: 'Riwayat Perubahan Mode' },
+            { id: 'admin', label: 'Log Aksi Admin' },
+          ] as const
+        ).map((t) => (
           <button
+            key={t.id}
             type="button"
-            onClick={() => setTab('mode')}
-            className={`min-h-11 px-4 text-xs font-bold ${
-              tab === 'mode' ? 'bg-neutral-900 text-white' : 'text-neutral-900 hover:bg-neutral-100'
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`min-h-10 flex-1 rounded-md px-4 text-sm font-medium transition-colors sm:flex-none ${
+              tab === t.id ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
-            Riwayat Perubahan Mode
+            {t.label}
           </button>
-          <button
-            type="button"
-            onClick={() => setTab('admin')}
-            className={`min-h-11 px-4 text-xs font-bold ${
-              tab === 'admin' ? 'bg-neutral-900 text-white' : 'text-neutral-900 hover:bg-neutral-100'
-            }`}
-          >
-            Log Aksi Admin
-          </button>
-        </div>
+        ))}
       </div>
 
       {tab === 'mode' ? (
-        <div className="border border-neutral-900 bg-white">
-          <table className="w-full text-left border-collapse text-sm">
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+          <table className="w-full text-left border-collapse text-sm rtable">
             <thead>
-              <tr className="border-b border-neutral-900 bg-neutral-100">
-                <th className="p-3 font-bold">Waktu (WIB)</th>
-                <th className="p-3 font-bold">Mata Kuliah & Kelas</th>
-                <th className="p-3 font-bold">Perubahan Mode</th>
-                <th className="p-3 font-bold">Aktor & Sumber</th>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wider text-neutral-600">
+                <th className="p-3.5 font-bold">Waktu (WIB)</th>
+                <th className="p-3.5 font-bold">Mata Kuliah & Kelas</th>
+                <th className="p-3.5 font-bold">Perubahan Mode</th>
+                <th className="p-3.5 font-bold">Aktor & Sumber</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-neutral-100">
               {loadingMode ? (
                 <tr>
-                  <td colSpan={4} className="p-4 text-neutral-600">Memuat riwayat mode...</td>
+                  <td colSpan={4} className="p-6 text-center text-neutral-500">Memuat riwayat mode...</td>
                 </tr>
               ) : !modeLogs || modeLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-4 text-neutral-600">Belum ada riwayat perubahan mode.</td>
+                  <td colSpan={4} className="p-6 text-center text-neutral-500">Belum ada riwayat perubahan mode.</td>
                 </tr>
               ) : (
                 modeLogs.map((log) => (
-                  <tr key={log.id} className="border-b border-neutral-200">
-                    <td className="p-3 font-mono text-xs">
+                  <tr key={log.id} className="hover:bg-neutral-50/60">
+                    <td data-label="Waktu (WIB)" className="p-3.5 font-mono text-xs">
                       {formatDateWib(log.created_at)} · {formatTimeWib(log.created_at)}
                     </td>
-                    <td className="p-3">
+                    <td data-label="Mata Kuliah & Kelas" className="p-3.5">
                       <div className="font-medium">
                         {log.sessions?.classes?.courses?.kode} - {log.sessions?.classes?.courses?.nama} (Kelas{' '}
                         {log.sessions?.classes?.student_groups ? `${log.sessions.classes.student_groups.cohorts?.tahun ?? ''} ${log.sessions.classes.student_groups.nama}`.trim() : '-'})
@@ -77,14 +76,14 @@ export function AdminLogsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="p-3 font-mono text-xs">
-                      {log.mode_lama ? `${log.mode_lama.toUpperCase()} → ` : 'MENUNGGU → '}
-                      <span className="font-bold">{log.mode_baru.toUpperCase()}</span>
+                    <td data-label="Perubahan Mode" className="p-3.5 text-sm">
+                      <span className="text-neutral-500">{modeLabel(log.mode_lama)}</span> →{' '}
+                      <span className="font-semibold">{modeLabel(log.mode_baru)}</span>
                     </td>
-                    <td className="p-3">
+                    <td data-label="Aktor & Sumber" className="p-3.5">
                       <span className="font-medium">{log.profiles?.nama ?? 'Sistem Otomatis'}</span>
                       <span className="text-xs text-neutral-600 ml-1">
-                        (sumber: {log.sumber})
+                        (sumber: {sumberLabel(log.sumber)})
                       </span>
                     </td>
                   </tr>
@@ -94,39 +93,39 @@ export function AdminLogsPage() {
           </table>
         </div>
       ) : (
-        <div className="border border-neutral-900 bg-white">
-          <table className="w-full text-left border-collapse text-sm">
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+          <table className="w-full text-left border-collapse text-sm rtable">
             <thead>
-              <tr className="border-b border-neutral-900 bg-neutral-100">
-                <th className="p-3 font-bold">Waktu (WIB)</th>
-                <th className="p-3 font-bold">Aktor</th>
-                <th className="p-3 font-bold">Aksi</th>
-                <th className="p-3 font-bold">Target</th>
-                <th className="p-3 font-bold">Detail</th>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wider text-neutral-600">
+                <th className="p-3.5 font-bold">Waktu (WIB)</th>
+                <th className="p-3.5 font-bold">Aktor</th>
+                <th className="p-3.5 font-bold">Aksi</th>
+                <th className="p-3.5 font-bold">Target</th>
+                <th className="p-3.5 font-bold">Detail</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-neutral-100">
               {loadingAdmin ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-neutral-600">Memuat log admin...</td>
+                  <td colSpan={5} className="p-6 text-center text-neutral-500">Memuat log admin...</td>
                 </tr>
               ) : !adminLogs || adminLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-neutral-600">Belum ada log aksi admin.</td>
+                  <td colSpan={5} className="p-6 text-center text-neutral-500">Belum ada log aksi admin.</td>
                 </tr>
               ) : (
                 adminLogs.map((item) => (
-                  <tr key={item.id} className="border-b border-neutral-200">
-                    <td className="p-3 font-mono text-xs">
+                  <tr key={item.id} className="hover:bg-neutral-50/60">
+                    <td data-label="Waktu (WIB)" className="p-3.5 font-mono text-xs">
                       {formatDateWib(item.created_at)} · {formatTimeWib(item.created_at)}
                     </td>
-                    <td className="p-3 font-medium">{item.profiles?.nama ?? 'Sistem'}</td>
-                    <td className="p-3 font-mono text-xs">{item.aksi}</td>
-                    <td className="p-3 text-xs text-neutral-600">
+                    <td data-label="Aktor" className="p-3.5 font-medium">{item.profiles?.nama ?? 'Sistem'}</td>
+                    <td data-label="Aksi" className="p-3.5 font-mono text-xs">{item.aksi}</td>
+                    <td data-label="Target" className="p-3.5 text-xs text-neutral-600">
                       {item.target_tipe ?? '-'}
                     </td>
-                    <td className="p-3 font-mono text-xs text-neutral-700">
-                      {JSON.stringify(item.detail)}
+                    <td data-label="Detail" className="p-3.5 font-mono text-xs text-neutral-700">
+                      <div className="max-w-md break-all">{item.detail ? JSON.stringify(item.detail) : '-'}</div>
                     </td>
                   </tr>
                 ))

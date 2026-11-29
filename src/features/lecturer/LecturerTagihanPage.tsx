@@ -1,25 +1,34 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import {
   useLecturerTagihan,
   useAjukanPengganti,
   type LecturerTagihanItem,
 } from './useLecturerSessions'
 import { TagihanBadge, type TagihanStatus } from '../../components/ui/Badge'
-import { formatDateWib, formatTimeWib } from '../../lib/time'
+import {
+  addDaysYmd,
+  formatDateWib,
+  formatTimeWib,
+  fromDateTimeLocalWib,
+  toDateStringWib,
+  toDateTimeLocalWib,
+} from '../../lib/time'
+import { formatGroupLabel } from '../../lib/labels'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Alert } from '../../components/ui/Alert'
+import { CardSkeleton } from '../../components/ui/Skeleton'
 import { copy } from '../../lib/copy'
 import { Modal } from '../../components/ui/Modal'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { mapErrorMessage } from '../../lib/errors'
 
+// Default: besok pukul 09.00–11.30 WIB (input datetime-local selalu dibaca sebagai WIB).
 function getDefaultReplacementTimes() {
-  const besok = new Date(Date.now() + 24 * 3600 * 1000)
-  besok.setHours(9, 0, 0, 0)
-  const selesai = new Date(besok.getTime() + 2.5 * 3600 * 1000)
+  const besok = addDaysYmd(toDateStringWib(new Date()), 1)
   return {
-    mulai: besok.toISOString().slice(0, 16),
-    selesai: selesai.toISOString().slice(0, 16),
+    mulai: `${besok}T09:00`,
+    selesai: `${besok}T11:30`,
   }
 }
 
@@ -34,9 +43,14 @@ export function LecturerTagihanPage() {
 
   function openAjukanModal(t: LecturerTagihanItem) {
     setSelectedTagihan(t)
-    const { mulai, selesai } = getDefaultReplacementTimes()
-    setMulaiAt(mulai)
-    setSelesaiAt(selesai)
+    if (t.usulan_mulai_at && t.usulan_selesai_at) {
+      setMulaiAt(toDateTimeLocalWib(t.usulan_mulai_at))
+      setSelesaiAt(toDateTimeLocalWib(t.usulan_selesai_at))
+    } else {
+      const { mulai, selesai } = getDefaultReplacementTimes()
+      setMulaiAt(mulai)
+      setSelesaiAt(selesai)
+    }
     setErrorMsg(null)
   }
 
@@ -44,12 +58,16 @@ export function LecturerTagihanPage() {
     e.preventDefault()
     if (!selectedTagihan || !mulaiAt || !selesaiAt) return
     setErrorMsg(null)
+    if (selesaiAt <= mulaiAt) {
+      setErrorMsg('Waktu selesai harus setelah waktu mulai.')
+      return
+    }
 
     ajukanMutation.mutate(
       {
         tagihanId: selectedTagihan.id,
-        mulaiAt: new Date(mulaiAt).toISOString(),
-        selesaiAt: new Date(selesaiAt).toISOString(),
+        mulaiAt: fromDateTimeLocalWib(mulaiAt),
+        selesaiAt: fromDateTimeLocalWib(selesaiAt),
       },
       {
         onSuccess: () => {
@@ -64,46 +82,35 @@ export function LecturerTagihanPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-neutral-900">
-            {copy.tagihan.dosenTitle}
-          </h1>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Daftar sesi yang dibatalkan karena libur atau berhalangan dan wajib dijadwalkan ulang.
-          </p>
-        </div>
-        <Link
-          to="/dosen"
-          className="text-xs font-semibold text-neutral-700 hover:text-neutral-950 underline py-2"
-        >
-          ← Beranda
-        </Link>
-      </div>
+      <PageHeader
+        title={copy.tagihan.dosenTitle}
+        description="Daftar sesi yang dibatalkan karena libur atau berhalangan dan wajib dijadwalkan ulang."
+      />
 
       {isLoading ? (
-        <p className="text-sm text-neutral-500 py-6 text-center">Memuat daftar tagihan...</p>
+        <div className="space-y-3">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       ) : !tagihanList || tagihanList.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 bg-neutral-50/50">
+        <div className="rounded-xl border border-dashed border-neutral-300 bg-white p-8 text-center text-sm text-neutral-500">
           Tidak ada tagihan kelas pengganti. Semua pertemuan telah terpenuhi!
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           {tagihanList.map((t) => {
             const cls = t.classes
             const courseName = cls?.courses?.nama ?? 'Mata Kuliah'
-            const groupTahun = cls?.student_groups?.cohorts?.tahun ?? ''
-            const groupNama = cls?.student_groups?.nama ?? ''
-            const groupLabel = `${groupTahun} ${groupNama}`.trim() || '-'
-            const nTotal = cls?.jumlah_pertemuan ?? 16
+            const groupLabel = formatGroupLabel(cls?.student_groups)
+            const nTotal = cls?.jumlah_pertemuan ?? t.pertemuan_ke
 
             return (
               <div
                 key={t.id}
-                className="rounded-xl border border-neutral-200/90 bg-white p-5 shadow-xs space-y-3"
+                className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="font-bold text-base text-neutral-900">{courseName}</h2>
                     <div className="text-xs text-neutral-600 mt-0.5">
                       Kelas <span className="font-semibold text-neutral-900">{groupLabel}</span> ·
@@ -113,8 +120,8 @@ export function LecturerTagihanPage() {
                   <TagihanBadge status={t.status as TagihanStatus} />
                 </div>
 
-                <div className="bg-neutral-50 rounded-lg p-3 text-xs space-y-1 text-neutral-600 border border-neutral-100">
-                  <div className="flex justify-between">
+                <div className="space-y-2 rounded-lg border border-neutral-100 bg-neutral-50 p-3 text-xs text-neutral-600">
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5">
                     <span>Tenggat Pengajuan:</span>
                     <span className="font-semibold text-neutral-900">
                       {formatDateWib(t.tenggat_at)} ({formatTimeWib(t.tenggat_at)} WIB)
@@ -122,7 +129,7 @@ export function LecturerTagihanPage() {
                   </div>
 
                   {t.usulan_mulai_at && (
-                    <div className="flex justify-between pt-1 border-t border-neutral-200/60">
+                    <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-t border-neutral-200/60 pt-2">
                       <span>Jadwal yang Diajukan:</span>
                       <span className="font-semibold text-neutral-900">
                         {formatDateWib(t.usulan_mulai_at)} {formatTimeWib(t.usulan_mulai_at)} –{' '}
@@ -132,7 +139,7 @@ export function LecturerTagihanPage() {
                   )}
 
                   {t.ditolak_alasan && (
-                    <div className="pt-2 text-rose-600 font-medium">
+                    <div className="rounded-md bg-rose-50 p-2 font-medium text-rose-700">
                       <span className="font-bold">Alasan Ditolak Admin:</span> {t.ditolak_alasan}
                     </div>
                   )}
@@ -144,7 +151,7 @@ export function LecturerTagihanPage() {
                     onClick={() => openAjukanModal(t)}
                     variant="primary"
                     size="sm"
-                    className="w-full mt-2"
+                    className="mt-auto w-full"
                   >
                     Ajukan Jadwal Pengganti
                   </Button>
@@ -155,7 +162,7 @@ export function LecturerTagihanPage() {
                     onClick={() => openAjukanModal(t)}
                     variant="outline"
                     size="sm"
-                    className="w-full mt-2"
+                    className="mt-auto w-full"
                   >
                     Ubah Usulan Jadwal
                   </Button>
@@ -174,8 +181,8 @@ export function LecturerTagihanPage() {
           title={`Ajukan Jadwal Pengganti (Pertemuan ke-${selectedTagihan.pertemuan_ke})`}
         >
           <form onSubmit={handleAjukanSubmit} className="space-y-4">
-            <p className="text-xs text-neutral-600">
-              Pilih waktu kuliah pengganti. Jadwal tidak boleh bentrok dengan kelas Anda lainnya
+            <p className="text-sm text-neutral-600">
+              Pilih waktu kuliah pengganti (WIB). Jadwal tidak boleh bentrok dengan kelas Anda lainnya
               maupun jadwal kuliah mahasiswa kelas tersebut.
             </p>
 
@@ -195,13 +202,13 @@ export function LecturerTagihanPage() {
               required
             />
 
-            {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg font-medium">
-                {errorMsg}
-              </div>
-            )}
+            <p className="text-xs text-neutral-500">
+              Minimal 2 jam dari sekarang dan sebelum akhir semester. Pengajuan akan ditinjau admin.
+            </p>
 
-            <div className="flex justify-end gap-2 pt-2">
+            {errorMsg && <Alert variant="error">{errorMsg}</Alert>}
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setSelectedTagihan(null)}>
                 Batal
               </Button>

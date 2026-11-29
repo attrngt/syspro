@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSemesters } from '../semesters/useSemesters'
 import {
   useSessionsAdmin,
@@ -15,12 +15,30 @@ import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { formatTimeWib, formatDateWib } from '../../../lib/time'
 import { copy } from '../../../lib/copy'
+import { mapErrorMessage } from '../../../lib/errors'
+import { toDateStringWib } from '../../../lib/time'
+import { paginate } from '../../../lib/paginate'
+import { useToast } from '../../../app/providers/useToast'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Alert } from '../../../components/ui/Alert'
+import { Pagination } from '../../../components/ui/Pagination'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+
+const PAGE_SIZE = 25
+type DateFilter = 'semua' | 'hari_ini' | 'mendatang' | 'lewat'
+
+const filterClass =
+  'min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-200 sm:w-auto'
 
 export function SessionsAdminPage() {
   const { data: semesters } = useSemesters()
   const activeSemester = semesters?.find((s) => s.aktif)
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>(activeSemester?.id ?? '')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [dateFilter, setDateFilter] = useState<DateFilter>('semua')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const toast = useToast()
 
   const targetSemesterId = selectedSemesterId || activeSemester?.id
 
@@ -32,6 +50,9 @@ export function SessionsAdminPage() {
   const setLokasiMutation = useSetLokasiSesiAdmin()
 
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null)
+  const [confirmTidakAda, setConfirmTidakAda] = useState<AdminSessionItem | null>(null)
+  const [restoringId, setRestoringId] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState<string | null>(null)
 
   // Modal Batalkan Sesi
   const [cancellingSession, setCancellingSession] = useState<AdminSessionItem | null>(null)
@@ -51,7 +72,7 @@ export function SessionsAdminPage() {
         setMessage({ text: `Berhasil men-generate ${count} sesi baru untuk semester ini.` })
       },
       onError: (err) => {
-        setMessage({ text: `Gagal: ${err.message}`, isError: true })
+        setMessage({ text: `Gagal: ${mapErrorMessage(err)}`, isError: true })
       },
     })
   }
@@ -61,8 +82,14 @@ export function SessionsAdminPage() {
     setModeMutation.mutate(
       { sessionId, mode },
       {
-        onSuccess: () => setMessage({ text: 'Mode sesi berhasil diperbarui oleh Admin.' }),
-        onError: (err) => setMessage({ text: `Gagal mengubah mode: ${err.message}`, isError: true }),
+        onSuccess: () => {
+          setConfirmTidakAda(null)
+          toast.success('Mode sesi berhasil diperbarui oleh Admin.')
+        },
+        onError: (err) => {
+          setConfirmTidakAda(null)
+          toast.error(mapErrorMessage(err), 'Gagal mengubah mode')
+        },
       }
     )
   }
@@ -70,27 +97,29 @@ export function SessionsAdminPage() {
   function handleCancelSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!cancellingSession) return
+    setCancelError(null)
 
     cancelMutation.mutate(
       { sessionId: cancellingSession.id, alasan: cancelReason.trim() },
       {
         onSuccess: () => {
-          setMessage({ text: 'Sesi berhasil dibatalkan.' })
+          toast.success('Sesi berhasil dibatalkan.')
           setCancellingSession(null)
           setCancelReason('')
         },
         onError: (err) => {
-          setMessage({ text: `Gagal membatalkan sesi: ${err.message}`, isError: true })
+          setCancelError(mapErrorMessage(err))
         },
       }
     )
   }
 
   function handleRestore(sessionId: string) {
-    setMessage(null)
+    setRestoringId(sessionId)
     restoreMutation.mutate(sessionId, {
-      onSuccess: () => setMessage({ text: 'Sesi berhasil dipulihkan.' }),
-      onError: (err) => setMessage({ text: `Gagal memulihkan sesi: ${err.message}`, isError: true }),
+      onSuccess: () => toast.success('Sesi berhasil dipulihkan.'),
+      onError: (err) => toast.error(mapErrorMessage(err), 'Gagal memulihkan sesi'),
+      onSettled: () => setRestoringId(null),
     })
   }
 
@@ -111,81 +140,124 @@ export function SessionsAdminPage() {
       },
       {
         onSuccess: () => {
-          setMessage({ text: 'Lokasi sesi berhasil diperbarui.' })
+          toast.success('Lokasi sesi berhasil diperbarui.')
           setLocatingSession(null)
           setInputRuangan('')
           setInputLinkOnline('')
         },
-        onError: (err) => setLokasiError(err.message),
+        onError: (err) => setLokasiError(mapErrorMessage(err)),
       }
     )
   }
 
-  const filteredSessions = sessions?.filter((s) =>
-    statusFilter === 'all' ? true : s.status === statusFilter
-  )
+  const filteredSessions = useMemo(() => {
+    const today = toDateStringWib(new Date())
+    const q = search.trim().toLowerCase()
+    return (sessions ?? []).filter((s) => {
+      if (statusFilter !== 'all' && s.status !== statusFilter) return false
+      if (dateFilter === 'hari_ini' && s.tanggal !== today) return false
+      if (dateFilter === 'mendatang' && s.tanggal < today) return false
+      if (dateFilter === 'lewat' && s.tanggal >= today) return false
+      if (q) {
+        const hay = [
+          s.classes?.courses?.kode,
+          s.classes?.courses?.nama,
+          s.classes?.profiles?.nama,
+          s.classes?.student_groups?.nama,
+          s.classes?.student_groups?.cohorts?.tahun,
+        ]
+          .join(' ')
+          .toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [sessions, statusFilter, dateFilter, search])
+
+  const paged = paginate(filteredSessions, page, PAGE_SIZE)
+
+  function resetPage<T>(setter: (v: T) => void) {
+    return (v: T) => {
+      setter(v)
+      setPage(1)
+    }
+  }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">{copy.admin.sessions.title}</h1>
-          <p className="text-sm text-neutral-600 mt-1">{copy.admin.sessions.subtitle}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-11 px-3 border border-neutral-300 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          >
-            <option value="all">Semua Status</option>
-            <option value="menunggu">Menunggu</option>
-            <option value="terkonfirmasi">Terkonfirmasi</option>
-            <option value="default_offline">Default Offline</option>
-            <option value="dibatalkan">Dibatalkan</option>
-            <option value="selesai">Selesai</option>
-          </select>
-
-          <select
-            value={targetSemesterId}
-            onChange={(e) => setSelectedSemesterId(e.target.value)}
-            className="min-h-11 px-3 border border-neutral-300 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          >
-            <option value="">-- Pilih Semester --</option>
-            {semesters?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nama} {s.aktif ? '(Aktif)' : ''}
-              </option>
-            ))}
-          </select>
-
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title={copy.admin.sessions.title}
+        description={copy.admin.sessions.subtitle}
+        actions={
           <Button
             onClick={handleGenerate}
             disabled={!targetSemesterId}
             loading={generateMutation.isPending}
+            className="w-full sm:w-auto"
           >
             Generate Sesi Semester
           </Button>
-        </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => resetPage(setSearch)(e.target.value)}
+          placeholder="Cari mata kuliah, dosen, kelas..."
+          aria-label="Cari sesi"
+          className={`${filterClass} sm:col-span-2 lg:w-72`}
+        />
+        <select
+          value={targetSemesterId}
+          onChange={(e) => resetPage(setSelectedSemesterId)(e.target.value)}
+          className={filterClass}
+          aria-label="Filter semester"
+        >
+          <option value="">-- Pilih Semester --</option>
+          {semesters?.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.nama} {s.aktif ? '(Aktif)' : ''}
+            </option>
+          ))}
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => resetPage(setStatusFilter)(e.target.value)}
+          className={filterClass}
+          aria-label="Filter status"
+        >
+          <option value="all">Semua Status</option>
+          <option value="menunggu">Menunggu</option>
+          <option value="terkonfirmasi">Terkonfirmasi</option>
+          <option value="default_offline">Default Offline</option>
+          <option value="dibatalkan">Dibatalkan</option>
+          <option value="selesai">Selesai</option>
+        </select>
+        <select
+          value={dateFilter}
+          onChange={(e) => resetPage(setDateFilter)(e.target.value as DateFilter)}
+          className={`${filterClass} sm:col-span-2 lg:col-span-1`}
+          aria-label="Filter tanggal"
+        >
+          <option value="semua">Semua Tanggal</option>
+          <option value="hari_ini">Hari Ini</option>
+          <option value="mendatang">Hari Ini & Mendatang</option>
+          <option value="lewat">Sudah Lewat</option>
+        </select>
       </div>
 
       {message && (
-        <div
-          className={`p-4 border text-sm font-medium ${
-            message.isError
-              ? 'border-red-300 bg-red-50 text-red-700'
-              : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-          }`}
-        >
+        <Alert variant={message.isError ? 'error' : 'success'} onClose={() => setMessage(null)}>
           {message.text}
-        </div>
+        </Alert>
       )}
 
-      <div className="border border-neutral-200 bg-white overflow-x-auto shadow-sm">
-        <table className="w-full text-left border-collapse text-sm">
+      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+        <table className="w-full text-left border-collapse text-sm rtable">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-700 text-xs uppercase tracking-wider">
+            <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 text-xs uppercase tracking-wider">
               <th className="p-3.5 font-bold">Waktu (WIB)</th>
               <th className="p-3.5 font-bold">Mata Kuliah & Kelas</th>
               <th className="p-3.5 font-bold">Dosen</th>
@@ -194,21 +266,21 @@ export function SessionsAdminPage() {
               <th className="p-3.5 font-bold text-right">Aksi Admin</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-150">
+          <tbody className="divide-y divide-neutral-100">
             {isLoading ? (
               <tr>
                 <td colSpan={6} className="p-6 text-center text-neutral-500">
                   Memuat data sesi...
                 </td>
               </tr>
-            ) : !filteredSessions || filteredSessions.length === 0 ? (
+            ) : paged.items.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-6 text-center text-neutral-500">
                   Tidak ada sesi yang sesuai filter.
                 </td>
               </tr>
             ) : (
-              filteredSessions.map((s) => {
+              paged.items.map((s) => {
                 const group = s.classes?.student_groups
                 const groupLabel = group ? `${group.cohorts?.tahun ?? ''} ${group.nama}` : ''
                 const isPassed = new Date() >= new Date(s.mulai_at)
@@ -220,14 +292,14 @@ export function SessionsAdminPage() {
 
                 return (
                   <tr key={s.id} className="hover:bg-neutral-50/60 transition-colors">
-                    <td className="p-3.5">
+                    <td data-label="Waktu (WIB)" className="p-3.5">
                       <div className="font-semibold text-neutral-900">{formatDateWib(s.tanggal)}</div>
                       <div className="text-xs font-mono text-neutral-600">
                         {formatTimeWib(s.mulai_at)} – {formatTimeWib(s.selesai_at)}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1">
                         <span className="text-[11px] text-neutral-500">
-                          P{s.pertemuan_ke} dari {s.classes?.jumlah_pertemuan ?? 16}
+                          P{s.pertemuan_ke} dari {s.classes?.jumlah_pertemuan ?? s.pertemuan_ke}
                         </span>
                         {s.jenis === 'uts' && <Badge variant="secondary" size="sm">UTS</Badge>}
                         {s.jenis === 'uas' && <Badge variant="secondary" size="sm">UAS</Badge>}
@@ -235,7 +307,7 @@ export function SessionsAdminPage() {
                       </div>
                     </td>
 
-                    <td className="p-3.5">
+                    <td data-label="Mata Kuliah & Kelas" className="p-3.5">
                       <div className="font-semibold text-neutral-900">
                         {s.classes?.courses?.kode} - {s.classes?.courses?.nama}
                       </div>
@@ -249,18 +321,18 @@ export function SessionsAdminPage() {
                       )}
                     </td>
 
-                    <td className="p-3.5 text-neutral-800 font-medium">
+                    <td data-label="Dosen" className="p-3.5 text-neutral-800 font-medium">
                       {s.classes?.profiles?.nama ?? '-'}
                     </td>
 
-                    <td className="p-3.5 space-y-1">
+                    <td data-label="Mode & Status" className="p-3.5 space-y-1">
                       <ModeBadge mode={s.mode} status={s.status} />
                       {s.mode_source && (
                         <div className="text-[11px] text-neutral-500">Sumber: {s.mode_source}</div>
                       )}
                     </td>
 
-                    <td className="p-3.5 text-xs">
+                    <td data-label="Lokasi" className="p-3.5 text-xs">
                       {s.ruangan && <div>Ruang: <span className="font-semibold">{s.ruangan}</span></div>}
                       {s.link_online && (
                         <a
@@ -284,19 +356,23 @@ export function SessionsAdminPage() {
                       )}
                     </td>
 
-                    <td className="p-3.5 text-right space-x-1 whitespace-nowrap">
+                    <td data-label="" className="p-3.5 align-top">
+                      <div className="flex flex-wrap gap-2 pt-1 md:justify-end md:pt-0">
                       {!isLocked && (
-                        <div className="inline-flex gap-1">
+                        <div className="inline-flex divide-x divide-neutral-300 overflow-hidden rounded-lg border border-neutral-300" role="group" aria-label="Ubah mode">
                           {(['online', 'offline', 'tidak_ada'] as const).map((m) => (
                             <button
                               key={m}
                               type="button"
                               disabled={setModeMutation.isPending || s.mode === m}
-                              onClick={() => handleAdminChangeMode(s.id, m)}
-                              className={`min-h-9 px-2 text-xs font-semibold rounded border transition-colors ${
+                              onClick={() =>
+                                m === 'tidak_ada' ? setConfirmTidakAda(s) : handleAdminChangeMode(s.id, m)
+                              }
+                              aria-pressed={s.mode === m}
+                              className={`min-h-11 px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                                 s.mode === m
-                                  ? 'bg-neutral-900 text-white border-neutral-900'
-                                  : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+                                  ? 'bg-neutral-900 text-white'
+                                  : 'bg-white text-neutral-700 hover:bg-neutral-100 disabled:opacity-50'
                               }`}
                             >
                               {m === 'tidak_ada' ? 'Tidak Ada' : m === 'online' ? 'Online' : 'Offline'}
@@ -325,7 +401,8 @@ export function SessionsAdminPage() {
                           variant="default"
                           size="sm"
                           onClick={() => handleRestore(s.id)}
-                          loading={restoreMutation.isPending}
+                          loading={restoringId === s.id}
+                          disabled={restoreMutation.isPending}
                         >
                           Pulihkan
                         </Button>
@@ -338,11 +415,16 @@ export function SessionsAdminPage() {
                           onClick={() => {
                             setCancellingSession(s)
                             setCancelReason('')
+                            setCancelError(null)
                           }}
                         >
                           Batalkan
                         </Button>
                       )}
+                      {isLocked && !(isCancelled && !isPassed) && (
+                        <span className="text-xs text-neutral-400">Terkunci</span>
+                      )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -351,6 +433,34 @@ export function SessionsAdminPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={paged.page}
+        pageCount={paged.pageCount}
+        total={filteredSessions.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+      />
+
+      {/* Konfirmasi mode Tidak Ada (membatalkan sesi, A12) */}
+      <ConfirmDialog
+        isOpen={!!confirmTidakAda}
+        title="Tetapkan mode Tidak Ada?"
+        variant="danger"
+        confirmLabel="Ya, Tidak Ada"
+        loading={setModeMutation.isPending}
+        onClose={() => setConfirmTidakAda(null)}
+        onConfirm={() => confirmTidakAda && handleAdminChangeMode(confirmTidakAda.id, 'tidak_ada')}
+        description={
+          <>
+            Sesi{' '}
+            <strong className="text-neutral-900">
+              {confirmTidakAda?.classes?.courses?.nama} (pertemuan ke-{confirmTidakAda?.pertemuan_ke})
+            </strong>{' '}
+            akan dibatalkan dan tagihan kelas pengganti dibuat untuk dosen. Mahasiswa akan menerima notifikasi.
+          </>
+        }
+      />
 
       {/* Modal Batalkan Sesi */}
       {cancellingSession && (
@@ -365,19 +475,22 @@ export function SessionsAdminPage() {
             </p>
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-800 mb-1">
+              <label htmlFor="cancel-reason" className="block text-sm font-medium text-neutral-700 mb-1.5">
                 Keterangan Pembatalan (Opsional)
               </label>
               <textarea
+                id="cancel-reason"
                 rows={3}
                 placeholder="Contoh: Dosen berhalangan hadir karena tugas institusi."
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="w-full p-2.5 border border-neutral-300 text-sm focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="w-full rounded-lg border border-neutral-300 p-3 text-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-200"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            {cancelError && <Alert variant="error">{cancelError}</Alert>}
+
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setCancellingSession(null)}>
                 Batal
               </Button>
@@ -415,9 +528,9 @@ export function SessionsAdminPage() {
               onChange={(e) => setInputLinkOnline(e.target.value)}
             />
 
-            {lokasiError && <p className="text-sm text-red-600 font-medium">{lokasiError}</p>}
+            {lokasiError && <Alert variant="error">{lokasiError}</Alert>}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setLocatingSession(null)}>
                 Batal
               </Button>

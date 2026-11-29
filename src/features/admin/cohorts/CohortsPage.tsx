@@ -6,6 +6,8 @@ import { Modal } from '../../../components/ui/Modal'
 import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { mapErrorMessage } from '../../../lib/errors'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Alert } from '../../../components/ui/Alert'
 
 export function CohortsPage() {
   const { data: cohorts, isLoading: cohortsLoading } = useCohorts()
@@ -61,35 +63,48 @@ export function CohortsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-neutral-900">{copy.admin.angkatan.judul}</h1>
-          <p className="text-sm text-neutral-600 mt-1">
-            Kelola angkatan mahasiswa dan kelompok perkuliahan (A, B, C) untuk penempatan mahasiswa.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setIsCohortModalOpen(true)} variant="outline" size="sm">
-            + {copy.admin.angkatan.tambahAngkatan}
-          </Button>
-          <Button onClick={() => setIsGroupModalOpen(true)} size="sm">
-            + {copy.admin.angkatan.tambahKelompok}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title={copy.admin.angkatan.judul}
+        description="Kelola angkatan mahasiswa dan kelompok perkuliahan (A, B, C) untuk penempatan mahasiswa."
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                setErrorMsg(null)
+                setIsCohortModalOpen(true)
+              }}
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              + {copy.admin.angkatan.tambahAngkatan}
+            </Button>
+            <Button
+              onClick={() => {
+                setErrorMsg(null)
+                setIsGroupModalOpen(true)
+              }}
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              + {copy.admin.angkatan.tambahKelompok}
+            </Button>
+          </>
+        }
+      />
 
       {/* Tabel Angkatan & Kelompok */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         {/* Kolom Angkatan */}
         <div className="rounded-xl border border-neutral-200 bg-white shadow-xs overflow-hidden">
-          <div className="p-4 bg-neutral-50 border-b border-neutral-200 font-bold text-sm text-neutral-800">
+          <div className="border-b border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-900">
             Daftar Angkatan (Cohorts)
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm rtable">
               <thead>
-                <tr className="border-b border-neutral-200 text-xs font-bold text-neutral-500 uppercase">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-bold uppercase text-neutral-500">
                   <th className="p-3.5">Tahun</th>
                   <th className="p-3.5">Nama Angkatan</th>
                   <th className="p-3.5">Status</th>
@@ -111,9 +126,9 @@ export function CohortsPage() {
                 ) : (
                   cohorts.map((c) => (
                     <tr key={c.id} className="hover:bg-neutral-50/60">
-                      <td className="p-3.5 font-bold text-neutral-900">{c.tahun}</td>
-                      <td className="p-3.5 text-neutral-700">{c.nama}</td>
-                      <td className="p-3.5">
+                      <td data-label="Tahun" className="p-3.5 font-bold text-neutral-900">{c.tahun}</td>
+                      <td data-label="Nama Angkatan" className="p-3.5 text-neutral-700">{c.nama}</td>
+                      <td data-label="Status" className="p-3.5">
                         <span
                           className={`text-xs px-2 py-0.5 rounded font-semibold ${
                             c.aktif
@@ -134,13 +149,13 @@ export function CohortsPage() {
 
         {/* Kolom Kelompok Mahasiswa */}
         <div className="rounded-xl border border-neutral-200 bg-white shadow-xs overflow-hidden">
-          <div className="p-4 bg-neutral-50 border-b border-neutral-200 font-bold text-sm text-neutral-800">
+          <div className="border-b border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-900">
             Daftar Kelompok Mahasiswa (Student Groups)
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm rtable">
               <thead>
-                <tr className="border-b border-neutral-200 text-xs font-bold text-neutral-500 uppercase">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-bold uppercase text-neutral-500">
                   <th className="p-3.5">Angkatan</th>
                   <th className="p-3.5">Nama Kelompok</th>
                   <th className="p-3.5">Label Kelas</th>
@@ -162,11 +177,11 @@ export function CohortsPage() {
                 ) : (
                   groups.map((g) => (
                     <tr key={g.id} className="hover:bg-neutral-50/60">
-                      <td className="p-3.5 font-semibold text-neutral-900">
+                      <td data-label="Angkatan" className="p-3.5 font-semibold text-neutral-900">
                         {g.cohorts?.tahun ?? '-'}
                       </td>
-                      <td className="p-3.5 font-bold text-neutral-900">Kelas {g.nama}</td>
-                      <td className="p-3.5">
+                      <td data-label="Nama Kelompok" className="p-3.5 font-bold text-neutral-900">Kelas {g.nama}</td>
+                      <td data-label="Label Kelas" className="p-3.5">
                         <span className="text-xs px-2.5 py-1 rounded-md font-mono font-bold bg-neutral-100 text-neutral-800">
                           {g.cohorts?.tahun} {g.nama}
                         </span>
@@ -205,11 +220,9 @@ export function CohortsPage() {
             required
           />
           {errorMsg && (
-            <p className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded border border-rose-200">
-              {errorMsg}
-            </p>
+            <Alert variant="error">{errorMsg}</Alert>
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setIsCohortModalOpen(false)}>
               Batal
             </Button>
@@ -248,11 +261,9 @@ export function CohortsPage() {
             required
           />
           {errorMsg && (
-            <p className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded border border-rose-200">
-              {errorMsg}
-            </p>
+            <Alert variant="error">{errorMsg}</Alert>
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setIsGroupModalOpen(false)}>
               Batal
             </Button>

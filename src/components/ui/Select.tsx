@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useId } from 'react'
 
 export interface SelectOption {
   value: string | number
@@ -14,7 +14,8 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, options, helperText, children, className = '', id, ...props }, ref) => {
-    const selectId = id || props.name || Math.random().toString(36).substring(7)
+    const autoId = useId()
+    const selectId = id || autoId
 
     return (
       <div className="w-full">
