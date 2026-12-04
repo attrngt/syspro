@@ -20,27 +20,24 @@ interface SubscriptionRow {
   auth: string
 }
 
-let vapidReady: boolean | null = null
+let vapidReady = false
 
 /**
  * Siapkan kunci VAPID dari secret Edge Function.
  * Butuh VAPID_PUBLIC_KEY (atau VITE_VAPID_PUBLIC_KEY) dan VAPID_PRIVATE_KEY.
+ * Hanya hasil sukses yang di-cache agar secret yang baru ditambahkan langsung terbaca.
  */
 export function configureVapid(): boolean {
-  if (vapidReady !== null) return vapidReady
+  if (vapidReady) return true
   const pub = Deno.env.get('VAPID_PUBLIC_KEY') ?? Deno.env.get('VITE_VAPID_PUBLIC_KEY') ?? ''
   const priv = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
   const subject = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:it@prodi.example.ac.id'
-  if (!pub || !priv) {
-    vapidReady = false
-    return false
-  }
+  if (!pub || !priv) return false
   try {
     webpush.setVapidDetails(subject, pub, priv)
     vapidReady = true
   } catch {
     console.error('[push] Konfigurasi VAPID tidak valid')
-    vapidReady = false
   }
   return vapidReady
 }
