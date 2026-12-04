@@ -160,3 +160,12 @@ Diuji end-to-end terhadap stack Supabase lokal (migrasi + seed) untuk tiga peran
 - Konfirmasi untuk aksi destruktif: mode "Tidak Ada" (dosen dan admin), hapus semester, mata kuliah, kelas, libur. Simpan libur perkuliahan selalu menampilkan pratinjau dampak (6.8).
 - Umpan balik lewat toast. Error di dalam modal tampil di modal.
 - Code splitting per halaman (bundle awal dari 762 KB menjadi 385 KB).
+
+### 6.3 Pengiriman Web Push (4 Desember 2026)
+
+Sebelumnya tidak ada kode yang memanggil `send-push`, sehingga notifikasi hanya masuk inbox dan tidak pernah dikirim ke perangkat (di produksi: 0 notifikasi ber-`push_sent_at`). Selain itu `send-push` membutuhkan kunci VAPID publik yang tidak tercantum di DEPLOY.md.
+
+- Modul bersama `_shared/push-policy.ts` (murni, dengan unit test) dan `_shared/push-delivery.ts`.
+- `run-reminders` kini mengirim push untuk notifikasi 24 jam terakhir yang belum terkirim, setiap run (5 menit), kecuali saat jam tenang. Notifikasi malam hari terkirim pada run pertama setelah 06.30 WIB. Kegagalan push tidak menggagalkan pengingat atau default. Respons memuat `pushConfigured`, `pushSent`, `pushFailed`.
+- `send-push` memakai modul yang sama dan hanya menerima service role.
+- Secret Edge Function baru yang wajib: `VAPID_PUBLIC_KEY` (nilai sama dengan `VITE_VAPID_PUBLIC_KEY`).

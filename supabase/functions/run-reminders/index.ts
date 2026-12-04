@@ -1,6 +1,8 @@
 import { corsHeaders } from '../_shared/cors.ts'
 import { createAdminClient } from '../_shared/supabase-admin.ts'
 import { isQuietHour } from '../_shared/quiet-hours.ts'
+import { canSendPush, pushWindowStart, PUSH_MAX_PER_RUN } from '../_shared/push-policy.ts'
+import { configureVapid, deliverPush, type PendingPushRow } from '../_shared/push-delivery.ts'
 import {
   evaluateSessionReminder,
   evaluateTagihanBilling,
@@ -392,12 +394,42 @@ Deno.serve(async (req) => {
     }
   }
 
+  // =========================================================
+  // 7. KIRIM WEB PUSH UNTUK NOTIFIKASI YANG BELUM TERKIRIM (AGENTS 9.4)
+  // Mencakup notifikasi dari run ini maupun dari RPC (konfirmasi mode,
+  // pembatalan, libur, kelas pengganti). Ditunda saat jam tenang; notifikasi
+  // dari malam hari terkirim pada run pertama setelah 06.30 WIB.
+  // =========================================================
+  const pushConfigured = configureVapid()
+  let pushSent = 0
+  let pushFailed = 0
+  if (pushConfigured && canSendPush(now)) {
+    try {
+      const { data: pending } = await supabaseAdmin
+        .from('notifications')
+        .select('id, user_id, judul, isi, aksi_url')
+        .is('push_sent_at', null)
+        .gte('created_at', pushWindowStart(now).toISOString())
+        .order('created_at', { ascending: true })
+        .limit(PUSH_MAX_PER_RUN)
+      const res = await deliverPush(supabaseAdmin, (pending ?? []) as PendingPushRow[])
+      pushSent = res.sent
+      pushFailed = res.failed
+    } catch {
+      // Push gagal tidak boleh menggagalkan pengingat dan default di atas.
+      console.error('[run-reminders] pengiriman push gagal')
+    }
+  }
+
   return new Response(
     JSON.stringify({
       ok: true,
       remindersCreated,
       defaultsApplied,
       tagihanBilled,
+      pushConfigured,
+      pushSent,
+      pushFailed,
     }),
     {
       status: 200,
