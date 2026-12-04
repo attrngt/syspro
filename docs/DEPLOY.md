@@ -139,6 +139,7 @@ Edge Function membutuhkan rahasia untuk push notification dan otentikasi cron. J
 # PowerShell: -join ((65..90) + (97..122) + (48..57) | Get-Random -Count 64 | ForEach-Object {[char]$_})
 
 npx supabase secrets set \
+  VAPID_PUBLIC_KEY="<isi-vapid-public-key>" \
   VAPID_PRIVATE_KEY="<isi-vapid-private-key>" \
   VAPID_SUBJECT="mailto:it@prodi.example.ac.id" \
   CRON_SECRET="<isi-cron-secret-acak>"
